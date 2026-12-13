@@ -13,22 +13,16 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <title>StageLog 觀劇手帳</title>
 
-  <!-- Google Fonts：中文黑體 + 英文 Sans-serif + 韓文手寫明體後備 + 日文無襯線後備 -->
+  <!-- 字體：韓文 SUIT + 中文黑體 + 英文 Sans-serif + 日文無襯線後備 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2/fonts/static/woff2/SUIT.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- Supabase JS SDK v2 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <style>
-    /* 韓文字元鎖定 210 Essay Mingjo (後備 Gowun Batang) */
-    @font-face {
-      font-family: 'StageKorean';
-      src: local('210 Essay Mingjo'), local('210 에세이명조'), local('210EssayMingjo');
-      unicode-range: U+AC00-D7AF, U+1100-11FF, U+3130-318F, U+A960-A97F, U+D7B0-D7FF;
-    }
-
     /* 日文假名鎖定 Tazugane Gothic (後備 Noto Sans JP / Hiragino) */
     @font-face {
       font-family: 'StageJapanese';
@@ -49,7 +43,7 @@
       --accent-gold-bg: #FBF4E6;
       --accent-gold-border: #E8D2A6;
       --danger: #B84A39;
-      --font-stack: 'StageKorean', 'StageJapanese', 'Inter', 'Noto Sans TC', 'PingFang TC', 'Gowun Batang', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-stack: 'SUIT', 'StageJapanese', 'Inter', 'Noto Sans TC', 'PingFang TC', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
     * {
@@ -2232,7 +2226,7 @@
     // ==========================================
     // 年度回顧圖卡（Canvas 繪製，pixelRatio 2 匯出 PNG）
     // ==========================================
-    const RECAP_FONT = "'StageKorean','StageJapanese','Inter','Noto Sans TC','PingFang TC','Gowun Batang','Noto Sans JP',-apple-system,sans-serif";
+    const RECAP_FONT = "'SUIT','StageJapanese','Inter','Noto Sans TC','PingFang TC','Noto Sans JP',-apple-system,sans-serif";
 
     function recapWatchedShows(year) {
       return allShows
