@@ -696,6 +696,13 @@
       font-weight: 700;
     }
 
+    .cast-subtitle {
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      margin: -2px 0 8px;
+      line-height: 1.5;
+    }
+
     .cast-count-badge {
       background: var(--accent-gold-bg);
       border: 1px solid var(--accent-gold-border);
@@ -1748,24 +1755,85 @@
     // ==========================================
     // 9. 卡司庫與演員歷史反查
     // ==========================================
-    function buildArtistMap() {
+    // 團體與成員 Solo 連動對照表：團體名稱 -> 成員名稱（含別名寫法）
+    // 之後要新增團體，直接在這裡加一組即可，卡司庫會自動彙整團體卡片與成員連動。
+    const GROUP_RELATIONS = {
+      "Girls' Generation": ["Taeyeon", "태연", "太妍", "Tiffany Young", "Tiffany", "티파니 영"],
+      "CNBLUE": ["鄭容和", "Jung Yong-hwa", "정용화"]
+    };
+
+    function groupSubtitleFromRole(role) {
+      const r = (role || '').trim();
+      return r.startsWith('團體｜') ? r.slice('團體｜'.length).trim() : '';
+    }
+
+    function buildArtistMap(includeGroupCards = true) {
       const map = new Map();
+      const subtitles = new Map();
+      const addRecord = (actor, record) => {
+        if (!map.has(actor)) map.set(actor, []);
+        map.get(actor).push(record);
+      };
       allShows.forEach(show => {
         const list = Array.isArray(show.cast_members) ? show.cast_members : [];
         list.forEach(c => {
           const actor = (c.name || '').trim();
           if (!actor) return;
-          if (!map.has(actor)) map.set(actor, []);
-          map.get(actor).push({
+          const role = (c.role || '').trim();
+          const subtitle = groupSubtitleFromRole(role);
+          if (subtitle) subtitles.set(actor, subtitle);
+          addRecord(actor, {
             showId: show.id,
             title: show.title,
             category: show.category,
             date: show.show_date,
-            role: (c.role || '').trim(),
+            role,
+            actorName: actor,
             isUpcoming: getDaysDiffFromToday(show.show_date) >= 0
           });
         });
       });
+
+      if (includeGroupCards) {
+        Object.entries(GROUP_RELATIONS).forEach(([group, members]) => {
+          const memberSet = new Set(members);
+          const seen = new Set();
+          const groupRecords = [];
+          const matchedMembers = [];
+          allShows.forEach(show => {
+            const list = Array.isArray(show.cast_members) ? show.cast_members : [];
+            list.forEach(c => {
+              const actor = (c.name || '').trim();
+              if (actor !== group && !memberSet.has(actor)) return;
+              const key = `${show.id}|${actor}`;
+              if (seen.has(key)) return;
+              seen.add(key);
+              if (actor !== group && !matchedMembers.includes(actor)) matchedMembers.push(actor);
+              groupRecords.push({
+                showId: show.id,
+                title: show.title,
+                category: show.category,
+                date: show.show_date,
+                role: actor === group ? (c.role || '').trim() : `成員 Solo｜${actor}`,
+                actorName: actor,
+                isUpcoming: getDaysDiffFromToday(show.show_date) >= 0
+              });
+            });
+          });
+          if (groupRecords.length > 0) {
+            map.set(group, groupRecords);
+            if (!subtitles.has(group) && matchedMembers.length > 0) {
+              subtitles.set(group, `成員 Solo：${matchedMembers.join('・')}`);
+            }
+          }
+          members.forEach(member => {
+            if (map.has(member) && !subtitles.has(member)) {
+              subtitles.set(member, `所屬團體：${group}`);
+            }
+          });
+        });
+      }
+      map.subtitles = subtitles;
       return map;
     }
 
@@ -1780,6 +1848,7 @@
       const map = buildArtistMap();
       let entries = Array.from(map.entries()).map(([name, records]) => ({
         name,
+        subtitle: (map.subtitles && map.subtitles.get(name)) || '',
         records: records.sort((a, b) => b.date.localeCompare(a.date))
       }));
 
@@ -1788,6 +1857,7 @@
       if (q) {
         entries = entries.filter(e =>
           e.name.toLowerCase().includes(q) ||
+          e.subtitle.toLowerCase().includes(q) ||
           e.records.some(r => r.title.toLowerCase().includes(q) || r.role.toLowerCase().includes(q))
         );
       }
@@ -1801,16 +1871,17 @@
       container.innerHTML = entries.map(e => {
         const chips = e.records.map(r => {
           const tag = r.isUpcoming ? '🔜 ' : '';
-          const rolePart = r.role && r.role !== e.name ? `（${r.role}）` : '';
+          const rolePart = r.role && r.role !== e.name && !groupSubtitleFromRole(r.role) ? `（${r.role}）` : '';
           return `<span class="cast-role-item">${tag}${escapeHtml(r.date.slice(0, 7))} 《${escapeHtml(r.title)}》${escapeHtml(rolePart)}</span>`;
         }).join('');
 
         return `
-          <div class="cast-card" onclick="openArtistHistory('${escapeHtml(e.name)}')">
+          <div class="cast-card" onclick="openArtistHistory(decodeURIComponent('${encodeURIComponent(e.name)}'))">
             <div class="cast-card-top">
               <div class="cast-name">${escapeHtml(e.name)}</div>
               <div class="cast-count-badge">共 ${e.records.length} 場</div>
             </div>
+            ${e.subtitle ? `<div class="cast-subtitle">${escapeHtml(e.subtitle)}</div>` : ''}
             <div class="cast-role-chips">${chips}</div>
           </div>
         `;
@@ -1825,7 +1896,8 @@
         const statusBadge = r.isUpcoming
           ? `<span style="background:var(--accent-gold-bg); color:#8A5E1B; padding:2px 6px; border-radius:5px; font-size:11px; font-weight:700;">即將上演</span>`
           : `<span style="background:var(--bg-soft); color:var(--ink-secondary); padding:2px 6px; border-radius:5px; font-size:11px;">已觀賞</span>`;
-        const roleLine = r.role && r.role !== actorName ? `飾演 / 身分：<strong>${escapeHtml(r.role)}</strong>` : `演出類型：${escapeHtml(categoryLabel(r.category))}`;
+        const roleLine = groupSubtitleFromRole(r.role) ? `成員：<strong>${escapeHtml(groupSubtitleFromRole(r.role))}</strong>`
+          : (r.role && r.role !== actorName ? `飾演 / 身分：<strong>${escapeHtml(r.role)}</strong>` : `演出類型：${escapeHtml(categoryLabel(r.category))}`);
         return `
           <div style="background:var(--bg-card); border:1px solid var(--border-paper); border-radius:12px; padding:11px 13px; margin-bottom:8px; cursor:pointer;" onclick="closeModal('artistModal'); openShowDetail('${r.showId}')">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
@@ -1840,6 +1912,7 @@
       document.getElementById('artistModalBody').innerHTML = `
         <div class="modal-head">
           <h3>🎭 ${escapeHtml(actorName)} 的觀劇足跡（${records.length} 場）</h3>
+          ${(map.subtitles && map.subtitles.get(actorName)) ? `<div class="cast-subtitle">${escapeHtml(map.subtitles.get(actorName))}</div>` : ''}
           <button class="icon-btn" onclick="closeModal('artistModal')">✕</button>
         </div>
         ${rowsHtml}
@@ -1928,7 +2001,7 @@
 
     function renderStats() {
       const overall = summarizeShows(allShows);
-      const uniqueArtists = buildArtistMap().size;
+      const uniqueArtists = buildArtistMap(false).size;
       const years = [...new Set(allShows.map(showYear))].sort((a, b) => b - a);
       const currentYear = new Date().getFullYear();
       if (!years.includes(statsYear)) {
@@ -2057,7 +2130,7 @@
       const castHtml = castList.length > 0
         ? castList.map(c => {
             const label = c.role && c.role !== c.name ? `${c.role} · ${c.name}` : c.name;
-            return `<span class="actor-pill" onclick="closeModal('detailModal'); openArtistHistory('${escapeHtml(c.name)}')">${escapeHtml(label)} ›</span>`;
+            return `<span class="actor-pill" onclick="closeModal('detailModal'); openArtistHistory(decodeURIComponent('${encodeURIComponent(c.name)}'))">${escapeHtml(label)} ›</span>`;
           }).join('')
         : `<span style="color:var(--ink-muted);">尚未填寫</span>`;
 
