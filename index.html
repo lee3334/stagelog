@@ -770,6 +770,15 @@
       border-bottom: none;
     }
 
+    .venue-row { padding: 8px 0; border-bottom: 1px dashed var(--border-paper); }
+    .venue-row:last-child { border-bottom: none; }
+    .venue-row-top { display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-size:13.5px; }
+    .venue-row-top strong { white-space:nowrap; }
+    .venue-sub { font-size:11.5px; color:var(--ink-muted); margin-top:2px; }
+    .stat-bar-wrap { height:6px; background:var(--bg-soft); border-radius:99px; margin-top:6px; overflow:hidden; }
+    .stat-bar { height:100%; background:var(--accent-gold, #C19A3D); border-radius:99px; min-width:4px; }
+    .year-overview-row { cursor:pointer; }
+
     /* 底部導覽列 */
     .bottom-nav {
       position: fixed;
@@ -1272,7 +1281,8 @@
         <div class="form-row-2">
           <div class="form-group">
             <label class="form-label">演出場館</label>
-            <input id="venueInput" type="text" class="form-input" placeholder="例如：國家戲劇院" />
+            <input id="venueInput" type="text" list="knownVenuesDatalist" class="form-input" placeholder="例如：國家戲劇院" />
+            <datalist id="knownVenuesDatalist"></datalist>
           </div>
           <div class="form-group">
             <label class="form-label">座位</label>
@@ -1364,6 +1374,7 @@
     let calMonth = new Date().getMonth(); // 0-11
     let pendingPosterBlob = null;
     let authMode = 'login'; // 'login' | 'signup'
+    let statsYear = null; // 年度統計目前選的年份，null = 自動選今年或最近一年
 
     // 概略匯率換算台幣（供統計頁面參考）
     const FX_TO_TWD = {
@@ -1454,6 +1465,14 @@
       renderCastLibrary();
       renderStats();
       updateKnownArtistsDatalist();
+      updateKnownVenuesDatalist();
+    }
+
+    function updateKnownVenuesDatalist() {
+      const dl = document.getElementById('knownVenuesDatalist');
+      if (!dl) return;
+      const venues = [...new Set(allShows.map(s => (s.venue || '').trim()).filter(Boolean))].sort();
+      dl.innerHTML = venues.map(v => `<option value="${escapeHtml(v)}"></option>`).join('');
     }
 
     // ==========================================
@@ -1823,78 +1842,177 @@
     // ==========================================
     // 10. 統計與 CSV 匯出
     // ==========================================
-    function renderStats() {
-      const total = allShows.length;
-      const upcoming = allShows.filter(s => getDaysDiffFromToday(s.show_date) >= 0).length;
-      const watched = total - upcoming;
-      const uniqueArtists = buildArtistMap().size;
+    function showYear(show) {
+      return parseLocalDate(show.show_date).getFullYear();
+    }
 
-      // 多幣別加總
+    function summarizeShows(list) {
       const currMap = {};
-      let approxTwd = 0;
-      allShows.forEach(s => {
-        const amt = Number(s.price) || 0;
+      const venueMap = new Map();
+      const catMap = { Musical: 0, Play: 0, Concert: 0 };
+      let approxTwd = 0, paidCount = 0, freeCount = 0;
+      list.forEach(show => {
+        const amt = Number(show.price) || 0;
         if (amt > 0) {
-          const cur = s.currency || 'TWD';
+          const cur = show.currency || 'TWD';
           currMap[cur] = (currMap[cur] || 0) + amt;
           approxTwd += amt * (FX_TO_TWD[cur] || 1);
+          paidCount++;
+        } else {
+          freeCount++;
         }
+        if (catMap[show.category] !== undefined) catMap[show.category]++;
+        const venue = (show.venue || '').trim() || '未填寫場館';
+        if (!venueMap.has(venue)) venueMap.set(venue, { venue, count: 0, years: new Set(), lastDate: '' });
+        const entry = venueMap.get(venue);
+        entry.count++;
+        entry.years.add(showYear(show));
+        if (show.show_date > entry.lastDate) entry.lastDate = show.show_date;
       });
+      const upcoming = list.filter(show => getDaysDiffFromToday(show.show_date) >= 0).length;
+      return {
+        total: list.length,
+        watched: list.length - upcoming,
+        upcoming,
+        currMap, approxTwd, paidCount, freeCount, catMap,
+        venues: [...venueMap.values()].sort((a, b) => b.count - a.count || a.venue.localeCompare(b.venue))
+      };
+    }
 
-      // 劇種分布
-      const catMap = { Musical: 0, Play: 0, Concert: 0 };
-      allShows.forEach(s => {
-        catMap[s.category] = (catMap[s.category] || 0) + 1;
-      });
-
-      const currRows = Object.keys(currMap).length > 0
-        ? Object.entries(currMap).map(([cur, sum]) => `
+    function currencyRowsHtml(summary) {
+      const entries = Object.entries(summary.currMap);
+      if (entries.length === 0) {
+        return `<div class="stat-row"><span style="color:var(--ink-muted);">尚未填入票價金額</span></div>`;
+      }
+      return entries.map(([cur, sum]) => `
             <div class="stat-row">
               <span>${escapeHtml(cur)} 原始花費</span>
               <strong>${escapeHtml(cur)} ${sum.toLocaleString()}</strong>
-            </div>
-          `).join('') + `
+            </div>`).join('') + `
             <div class="stat-row" style="color:#8A5E1B;">
-              <span>約合新台幣總計（參考匯率）</span>
-              <strong>NT$ ${Math.round(approxTwd).toLocaleString()}</strong>
-            </div>`
-        : `<div class="stat-row"><span style="color:var(--ink-muted);">尚未填入票價金額（點開票根可補填）</span></div>`;
+              <span>約合新台幣（參考匯率）</span>
+              <strong>NT$ ${Math.round(summary.approxTwd).toLocaleString()}</strong>
+            </div>`;
+    }
 
-      const catRows = Object.entries(catMap).map(([cat, cnt]) => `
+    function venueRowsHtml(venues, totalShows) {
+      if (venues.length === 0) return `<div class="stat-row"><span style="color:var(--ink-muted);">尚無場館紀錄</span></div>`;
+      const max = venues[0].count;
+      return venues.map(v => {
+        const pct = totalShows > 0 ? Math.round(v.count / totalShows * 100) : 0;
+        const years = [...v.years].sort((a, b) => a - b).join('、');
+        return `
+          <div class="venue-row">
+            <div class="venue-row-top">
+              <span>${escapeHtml(v.venue)}</span>
+              <strong>${v.count} 次 · ${pct}%</strong>
+            </div>
+            <div class="venue-sub">${escapeHtml(years)} 年 · 最近一次 ${escapeHtml(v.lastDate)}</div>
+            <div class="stat-bar-wrap"><div class="stat-bar" style="width:${Math.round(v.count / max * 100)}%"></div></div>
+          </div>`;
+      }).join('');
+    }
+
+    function setStatsYear(year) {
+      statsYear = year;
+      renderStats();
+    }
+
+    function renderStats() {
+      const overall = summarizeShows(allShows);
+      const uniqueArtists = buildArtistMap().size;
+      const years = [...new Set(allShows.map(showYear))].sort((a, b) => b - a);
+      const currentYear = new Date().getFullYear();
+      if (!years.includes(statsYear)) {
+        statsYear = years.includes(currentYear) ? currentYear : (years[0] ?? currentYear);
+      }
+      const yearShows = allShows.filter(show => showYear(show) === statsYear);
+      const yearSummary = summarizeShows(yearShows);
+      const avgPerShow = yearSummary.total > 0 ? Math.round(yearSummary.approxTwd / yearSummary.total) : 0;
+
+      const yearChips = years.length > 0
+        ? years.map(y => `<button class="filter-chip ${y === statsYear ? 'active' : ''}" onclick="setStatsYear(${y})">${y} 年</button>`).join('')
+        : `<span style="font-size:13px; color:var(--ink-muted);">尚無紀錄</span>`;
+
+      const yearCatRows = Object.entries(yearSummary.catMap).map(([cat, cnt]) => `
         <div class="stat-row">
           <span>${escapeHtml(categoryLabel(cat))}</span>
           <strong>${cnt} 場</strong>
-        </div>
-      `).join('');
+        </div>`).join('');
+
+      const yearOverviewRows = years.map(y => {
+        const summary = summarizeShows(allShows.filter(show => showYear(show) === y));
+        return `
+          <div class="stat-row year-overview-row" onclick="setStatsYear(${y})">
+            <span>${y} 年${y === statsYear ? '（目前查看）' : ''}</span>
+            <strong>${summary.total} 場 · 約 NT$ ${Math.round(summary.approxTwd).toLocaleString()}</strong>
+          </div>`;
+      }).join('');
 
       document.getElementById('statsContent').innerHTML = `
         <div class="stat-grid">
           <div class="stat-box">
-            <div class="stat-label">總收藏場次</div>
-            <div class="stat-val">${total} 場</div>
+            <div class="stat-label">總收藏場次（全部年度）</div>
+            <div class="stat-val">${overall.total} 場</div>
           </div>
           <div class="stat-box">
             <div class="stat-label">已觀賞 / 待看</div>
-            <div class="stat-val">${watched} / ${upcoming}</div>
+            <div class="stat-val">${overall.watched} / ${overall.upcoming}</div>
           </div>
           <div class="stat-box">
             <div class="stat-label">解鎖卡司 / 藝人</div>
             <div class="stat-val">${uniqueArtists} 位</div>
           </div>
           <div class="stat-box">
-            <div class="stat-label">約合台幣總額</div>
-            <div class="stat-val" style="font-size:18px;">NT$ ${Math.round(approxTwd).toLocaleString()}</div>
+            <div class="stat-label">約合台幣總額（全部年度）</div>
+            <div class="stat-val" style="font-size:18px;">NT$ ${Math.round(overall.approxTwd).toLocaleString()}</div>
           </div>
         </div>
 
         <div class="stat-section">
-          <h3>💰 多幣別票價統計</h3>
-          ${currRows}
+          <h3>📅 年度統計</h3>
+          <div class="chip-row" style="margin-bottom:12px;">${yearChips}</div>
+          <div class="stat-grid">
+            <div class="stat-box">
+              <div class="stat-label">${statsYear} 年演出</div>
+              <div class="stat-val">${yearSummary.total} 場</div>
+              <div class="venue-sub">已觀賞 ${yearSummary.watched} · 待看 ${yearSummary.upcoming}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">${statsYear} 年花費（約合台幣）</div>
+              <div class="stat-val" style="font-size:18px;">NT$ ${Math.round(yearSummary.approxTwd).toLocaleString()}</div>
+              <div class="venue-sub">平均每場約 NT$ ${avgPerShow.toLocaleString()}${yearSummary.freeCount > 0 ? ` · 免費 ${yearSummary.freeCount} 場` : ''}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">${statsYear} 年去過的場館</div>
+              <div class="stat-val">${yearSummary.venues.length} 個</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">${statsYear} 年最常去</div>
+              <div class="stat-val" style="font-size:15px; line-height:1.4;">${yearSummary.venues.length > 0 ? `${escapeHtml(yearSummary.venues[0].venue)}（${yearSummary.venues[0].count} 次）` : '—'}</div>
+            </div>
+          </div>
+          ${currencyRowsHtml(yearSummary)}
+          <h3 style="margin-top:16px;">🎭 ${statsYear} 年演出種類</h3>
+          ${yearCatRows}
+          <h3 style="margin-top:16px;">🏛️ ${statsYear} 年場館次數</h3>
+          ${venueRowsHtml(yearSummary.venues, yearSummary.total)}
         </div>
 
         <div class="stat-section">
-          <h3>🎭 演出種類分布</h3>
-          ${catRows}
+          <h3>🏛️ 場館統計（全部年度 · 共 ${overall.venues.length} 個場館）</h3>
+          ${venueRowsHtml(overall.venues, overall.total)}
+          <div class="venue-sub" style="margin-top:8px;">場館以名稱完全相同合併計算；新增紀錄時，場館欄位會自動提示用過的名稱，選同一個寫法就能正確累計。</div>
+        </div>
+
+        <div class="stat-section">
+          <h3>🗂️ 年度總覽（點任一年查看明細）</h3>
+          ${yearOverviewRows || '<div class="stat-row"><span style="color:var(--ink-muted);">尚無紀錄</span></div>'}
+        </div>
+
+        <div class="stat-section">
+          <h3>💰 多幣別票價統計（全部年度）</h3>
+          ${currencyRowsHtml(overall)}
         </div>
 
         <button class="btn-outline" style="width:100%; padding:12px;" onclick="exportCSV()">📥 匯出全部觀劇紀錄（CSV / Excel 備份）</button>
