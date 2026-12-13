@@ -1,0 +1,2522 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="StageLog" />
+  <title>StageLog 觀劇手帳</title>
+
+  <!-- Google Fonts：中文黑體 + 英文 Sans-serif + 韓文手寫明體後備 + 日文無襯線後備 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Supabase JS SDK v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    /* 韓文字元鎖定 210 Essay Mingjo (後備 Gowun Batang) */
+    @font-face {
+      font-family: 'StageKorean';
+      src: local('210 Essay Mingjo'), local('210 에세이명조'), local('210EssayMingjo');
+      unicode-range: U+AC00-D7AF, U+1100-11FF, U+3130-318F, U+A960-A97F, U+D7B0-D7FF;
+    }
+
+    /* 日文假名鎖定 Tazugane Gothic (後備 Noto Sans JP / Hiragino) */
+    @font-face {
+      font-family: 'StageJapanese';
+      src: local('Tazugane Gothic'), local('たづがね角ゴシック'), local('TazuganeGothic');
+      unicode-range: U+3040-309F, U+30A0-30FF, U+31F0-31FF, U+FF65-FF9F;
+    }
+
+    :root {
+      --bg-paper: #F6F2EA;
+      --bg-card: #FFFDF9;
+      --bg-soft: #EFECE4;
+      --bg-pill: #E8E2D6;
+      --border-paper: #E4DDD0;
+      --ink-primary: #2C2621;
+      --ink-secondary: #685F57;
+      --ink-muted: #93897F;
+      --accent-gold: #B68338;
+      --accent-gold-bg: #FBF4E6;
+      --accent-gold-border: #E8D2A6;
+      --danger: #B84A39;
+      --font-stack: 'StageKorean', 'StageJapanese', 'Inter', 'Noto Sans TC', 'PingFang TC', 'Gowun Batang', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      font-family: var(--font-stack);
+      font-variant-numeric: lining-nums tabular-nums;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    button, input, select, textarea {
+      font-family: var(--font-stack);
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+
+    /* 主容器 */
+    .app-shell {
+      max-width: 520px;
+      margin: 0 auto;
+      min-height: 100vh;
+      padding-bottom: calc(88px + env(safe-area-inset-bottom));
+      position: relative;
+    }
+
+    /* 頂部列 */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(246, 242, 234, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: calc(12px + env(safe-area-inset-top)) 16px 10px;
+      border-bottom: 1px solid var(--border-paper);
+    }
+
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--ink-primary);
+      color: var(--bg-card);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .auth-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border-paper);
+      color: var(--ink-secondary);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .auth-pill.logged-in {
+      background: #EDF5EE;
+      border-color: #C7DEC9;
+      color: #2E6636;
+    }
+
+    .btn-primary {
+      background: var(--ink-primary);
+      color: var(--bg-card);
+      border: none;
+      border-radius: 999px;
+      padding: 9px 15px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(44, 38, 33, 0.14);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    /* 頁面內容區 */
+    .page-content {
+      padding: 14px 16px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* 搜尋與篩選 */
+    .search-box {
+      position: relative;
+      margin-bottom: 10px;
+    }
+
+    .search-box input {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border-paper);
+      border-radius: 14px;
+      padding: 10px 14px 10px 36px;
+      font-size: 14px;
+      color: var(--ink-primary);
+      outline: none;
+    }
+
+    .search-box input:focus {
+      border-color: var(--ink-primary);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--ink-muted);
+      font-size: 14px;
+      pointer-events: none;
+    }
+
+    .seg-control {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--bg-soft);
+      border-radius: 12px;
+      padding: 3px;
+      margin-bottom: 10px;
+      border: 1px solid var(--border-paper);
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      padding: 7px 6px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--bg-card);
+      color: var(--ink-primary);
+      font-weight: 700;
+      box-shadow: 0 1px 4px rgba(44, 38, 33, 0.08);
+    }
+
+    .chip-row {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 12px;
+      scrollbar-width: none;
+    }
+
+    .chip-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    .filter-chip {
+      border: 1px solid var(--border-paper);
+      background: var(--bg-card);
+      color: var(--ink-secondary);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .filter-chip.active {
+      background: var(--ink-primary);
+      color: var(--bg-card);
+      border-color: var(--ink-primary);
+      font-weight: 600;
+    }
+
+    /* PLAPP 風格票根卡片 */
+    .ticket-list {
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .ticket-card {
+      display: flex;
+      background: var(--bg-card);
+      border-radius: 16px;
+      border: 1px solid var(--border-paper);
+      overflow: hidden;
+      box-shadow: 0 3px 12px rgba(44, 38, 33, 0.05);
+      cursor: pointer;
+      position: relative;
+      min-height: 158px;
+      transition: transform 0.15s ease;
+    }
+
+    .ticket-card:active {
+      transform: scale(0.99);
+    }
+
+    .ticket-poster {
+      width: 112px;
+      flex-shrink: 0;
+      position: relative;
+      background: #2C2621;
+      overflow: hidden;
+    }
+
+    .ticket-poster img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .poster-fallback {
+      width: 100%;
+      height: 100%;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #FFFDF9;
+      background: linear-gradient(155deg, var(--poster-c1, #3D352E) 0%, #1E1916 100%);
+    }
+
+    .poster-fallback-cat {
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      opacity: 0.8;
+      border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 4px;
+      padding: 2px 5px;
+      align-self: flex-start;
+    }
+
+    .poster-fallback-title {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .poster-fallback-sub {
+      font-size: 10px;
+      opacity: 0.65;
+    }
+
+    /* 票券撕裂虛線與上下缺口 */
+    .ticket-stub-divider {
+      width: 14px;
+      margin-left: -7px;
+      margin-right: -7px;
+      position: relative;
+      z-index: 3;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .ticket-notch-top, .ticket-notch-bottom {
+      width: 14px;
+      height: 7px;
+      background: var(--bg-paper);
+      border: 1px solid var(--border-paper);
+    }
+
+    .ticket-notch-top {
+      border-top: none;
+      border-bottom-left-radius: 10px;
+      border-bottom-right-radius: 10px;
+      margin-top: -1px;
+    }
+
+    .ticket-notch-bottom {
+      border-bottom: none;
+      border-top-left-radius: 10px;
+      border-top-right-radius: 10px;
+      margin-bottom: -1px;
+    }
+
+    .ticket-dashed-line {
+      flex: 1;
+      width: 0;
+      border-left: 1.5px dashed rgba(255, 255, 255, 0.75);
+      filter: drop-shadow(0 0 1px rgba(44, 38, 33, 0.35));
+    }
+
+    /* 票根右側資訊區 */
+    .ticket-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ticket-header-band {
+      padding: 10px 12px 10px 14px;
+      color: #FFFDF9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background-color: var(--band-color, #2C2621);
+    }
+
+    .ticket-title {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dday-badge {
+      background: rgba(255, 253, 249, 0.22);
+      border: 1px solid rgba(255, 253, 249, 0.45);
+      color: #FFFDF9;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .ticket-details {
+      padding: 9px 12px 10px 14px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .ticket-date {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .ticket-cast-line {
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ticket-venue {
+      font-size: 12.5px;
+      color: var(--ink-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ticket-seat {
+      font-size: 12px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ticket-footer {
+      margin-top: 4px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border-paper);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ticketing-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border-paper);
+      color: var(--ink-secondary);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 11.5px;
+      font-weight: 500;
+      max-width: 150px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-decoration: none;
+    }
+
+    .ticket-price {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-primary);
+      white-space: nowrap;
+    }
+
+    /* 日曆視圖（滿版海報格） */
+    .cal-header-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-paper);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .cal-nav-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border-paper);
+      background: var(--bg-paper);
+      color: var(--ink-primary);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .cal-month-title {
+      text-align: center;
+    }
+
+    .cal-month-title h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .cal-month-title p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .quick-months {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      margin-bottom: 10px;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+
+    .quick-months::-webkit-scrollbar {
+      display: none;
+    }
+
+    .quick-label {
+      font-size: 12px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    .cal-grid-wrap {
+      background: var(--bg-card);
+      border: 1px solid var(--border-paper);
+      border-radius: 16px;
+      padding: 10px 8px;
+    }
+
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+
+    .cal-days {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .cal-cell {
+      aspect-ratio: 3 / 4.2;
+      border-radius: 8px;
+      background: var(--bg-paper);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 5px;
+    }
+
+    .cal-cell.empty {
+      background: transparent;
+    }
+
+    .cal-cell.has-show {
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(44, 38, 33, 0.16);
+      padding-top: 0;
+    }
+
+    .cal-cell-num {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      z-index: 2;
+    }
+
+    .cal-cell.sun .cal-cell-num {
+      color: #C25949;
+    }
+
+    .cal-cell.sat .cal-cell-num {
+      color: #4A6FA5;
+    }
+
+    /* 滿版海報格設定 */
+    .cal-cell.has-show .cal-cell-num {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      background: rgba(28, 24, 21, 0.72);
+      color: #FFFDF9;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 4px;
+      backdrop-filter: blur(4px);
+    }
+
+    .cal-full-poster {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .cal-full-fallback {
+      width: 100%;
+      height: 100%;
+      padding: 18px 4px 4px;
+      display: flex;
+      align-items: flex-end;
+      background: linear-gradient(160deg, var(--cell-color, #3D352E) 0%, #1C1815 100%);
+      color: #FFFDF9;
+      font-size: 9.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      word-break: break-word;
+    }
+
+    .cal-multi-badge {
+      position: absolute;
+      bottom: 3px;
+      right: 3px;
+      background: var(--accent-gold);
+      color: #FFFDF9;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 4px;
+      border-radius: 4px;
+      z-index: 2;
+    }
+
+    /* 卡司庫 */
+    .cast-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-paper);
+      border-radius: 15px;
+      padding: 13px 14px;
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+
+    .cast-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .cast-name {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .cast-count-badge {
+      background: var(--accent-gold-bg);
+      border: 1px solid var(--accent-gold-border);
+      color: #8A5E1B;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .cast-role-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .cast-role-item {
+      background: var(--bg-paper);
+      border: 1px solid var(--border-paper);
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    /* 統計頁面 */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .stat-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-paper);
+      border-radius: 15px;
+      padding: 14px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-val {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .stat-section {
+      background: var(--bg-card);
+      border: 1px solid var(--border-paper);
+      border-radius: 15px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .stat-section h3 {
+      margin: 0 0 10px;
+      font-size: 14.5px;
+      font-weight: 700;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      border-bottom: 1px dashed var(--border-paper);
+      font-size: 13.5px;
+    }
+
+    .stat-row:last-child {
+      border-bottom: none;
+    }
+
+    /* 底部導覽列 */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      background: rgba(255, 253, 249, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border-paper);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .bottom-nav-inner {
+      max-width: 520px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      height: 60px;
+    }
+
+    .nav-item {
+      border: none;
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--ink-muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .nav-item .nav-ico {
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .nav-item.active {
+      color: var(--ink-primary);
+      font-weight: 700;
+    }
+
+    /* Modal 彈窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(28, 24, 21, 0.55);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 520px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--bg-paper);
+      border-top-left-radius: 22px;
+      border-top-right-radius: 22px;
+      padding: 18px 18px calc(28px + env(safe-area-inset-bottom));
+      box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.18);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-head h3 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 1px solid var(--border-paper);
+      background: var(--bg-card);
+      color: var(--ink-primary);
+      font-size: 15px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      margin-bottom: 5px;
+    }
+
+    .form-input, .form-select, .form-textarea {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border-paper);
+      border-radius: 11px;
+      padding: 10px 12px;
+      font-size: 14px;
+      color: var(--ink-primary);
+      outline: none;
+    }
+
+    .form-input:focus, .form-select:focus, .form-textarea:focus {
+      border-color: var(--ink-primary);
+    }
+
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .form-row-price {
+      display: grid;
+      grid-template-columns: 105px 1fr;
+      gap: 8px;
+    }
+
+    /* 海報上傳預覽框 */
+    .poster-upload-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg-card);
+      border: 1.5px dashed var(--border-paper);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+
+    .poster-preview-thumb {
+      width: 56px;
+      height: 76px;
+      border-radius: 8px;
+      background: var(--bg-soft);
+      object-fit: cover;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      color: var(--ink-muted);
+      overflow: hidden;
+    }
+
+    /* 卡司輸入列與即時提醒卡片 */
+    .cast-input-block {
+      background: var(--bg-card);
+      border: 1px solid var(--border-paper);
+      border-radius: 12px;
+      padding: 9px;
+      margin-bottom: 8px;
+    }
+
+    .cast-input-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr 32px;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .memory-reminder {
+      margin-top: 7px;
+      background: var(--accent-gold-bg);
+      border: 1px solid var(--accent-gold-border);
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #6E4A14;
+      animation: slideFade 0.2s ease;
+    }
+
+    .memory-reminder.new-cast {
+      background: #F3EFE7;
+      border-color: var(--border-paper);
+      color: var(--ink-secondary);
+    }
+
+    @keyframes slideFade {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 詳情內頁 */
+    .detail-poster-hero {
+      width: 100%;
+      max-height: 290px;
+      object-fit: contain;
+      background: #231E1A;
+      border-radius: 14px;
+      margin-bottom: 12px;
+      display: block;
+    }
+
+    .detail-table {
+      background: var(--bg-card);
+      border: 1px solid var(--border-paper);
+      border-radius: 14px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .detail-row {
+      display: flex;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-paper);
+      font-size: 13.5px;
+      gap: 12px;
+    }
+
+    .detail-row:last-child {
+      border-bottom: none;
+    }
+
+    .detail-key {
+      width: 78px;
+      flex-shrink: 0;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .detail-val {
+      flex: 1;
+      color: var(--ink-primary);
+      font-weight: 500;
+      word-break: break-word;
+    }
+
+    .actor-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--accent-gold-bg);
+      border: 1px solid var(--accent-gold-border);
+      color: #6E4A14;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin: 0 6px 6px 0;
+      cursor: pointer;
+    }
+
+    .btn-outline {
+      background: var(--bg-card);
+      border: 1px solid var(--border-paper);
+      color: var(--ink-primary);
+      border-radius: 11px;
+      padding: 9px 14px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-danger {
+      background: #FDF2F0;
+      border: 1px solid #EBC5BE;
+      color: var(--danger);
+      border-radius: 11px;
+      padding: 9px 14px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .toast {
+      position: fixed;
+      top: calc(16px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 90;
+      background: var(--ink-primary);
+      color: var(--bg-card);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+      white-space: nowrap;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      color: var(--ink-muted);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部列 -->
+    <header class="top-bar">
+      <div class="top-row">
+        <div class="brand">
+          <div class="brand-icon">🎟️</div>
+          <div>
+            <div class="brand-title">StageLog 觀劇手帳</div>
+            <div class="brand-sub">
+              <span>個人演出與卡司檔案</span>
+              <button id="authStatusBtn" class="auth-pill" onclick="openAuthModal()">未登入 · 點此登入 ›</button>
+            </div>
+          </div>
+        </div>
+        <button class="btn-primary" onclick="handleAddClick()">＋ 新增演出</button>
+      </div>
+    </header>
+
+    <!-- 分頁 1：票根牆 -->
+    <main id="tab-tickets" class="page-content">
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input id="ticketSearch" type="text" placeholder="搜尋劇名、演員、角色、場館或售票系統..." oninput="renderTickets()" />
+      </div>
+
+      <div class="seg-control">
+        <button class="seg-btn active" data-status="all" onclick="setStatusFilter('all', this)">全部 (<span id="cnt-all">0</span>)</button>
+        <button class="seg-btn" data-status="upcoming" onclick="setStatusFilter('upcoming', this)">即將上演 (<span id="cnt-upcoming">0</span>)</button>
+        <button class="seg-btn" data-status="watched" onclick="setStatusFilter('watched', this)">已觀賞 (<span id="cnt-watched">0</span>)</button>
+      </div>
+
+      <div class="chip-row" id="ticketCatChips">
+        <button class="filter-chip active" data-cat="全部" onclick="setTicketCat('全部', this)">全部</button>
+        <button class="filter-chip" data-cat="音樂劇" onclick="setTicketCat('音樂劇', this)">音樂劇</button>
+        <button class="filter-chip" data-cat="舞台劇" onclick="setTicketCat('舞台劇', this)">舞台劇</button>
+        <button class="filter-chip" data-cat="演唱會" onclick="setTicketCat('演唱會', this)">演唱會</button>
+        <button class="filter-chip" data-cat="音樂會" onclick="setTicketCat('音樂會', this)">音樂會</button>
+      </div>
+
+      <div id="ticketList" class="ticket-list"></div>
+    </main>
+
+    <!-- 分頁 2：日曆 -->
+    <main id="tab-calendar" class="page-content hidden">
+      <div class="cal-header-card">
+        <button class="cal-nav-btn" onclick="changeMonth(-1)">‹</button>
+        <div class="cal-month-title">
+          <h2 id="calMonthHeading">2026年 8月</h2>
+          <p id="calMonthSub">本月共排定 0 場演出</p>
+        </div>
+        <button class="cal-nav-btn" onclick="changeMonth(1)">›</button>
+      </div>
+
+      <div class="quick-months" id="quickMonthsBar"></div>
+
+      <div class="chip-row" id="calCatChips">
+        <button class="filter-chip active" data-cat="全部" onclick="setCalCat('全部', this)">全部</button>
+        <button class="filter-chip" data-cat="音樂劇" onclick="setCalCat('音樂劇', this)">音樂劇</button>
+        <button class="filter-chip" data-cat="舞台劇" onclick="setCalCat('舞台劇', this)">舞台劇</button>
+        <button class="filter-chip" data-cat="演唱會" onclick="setCalCat('演唱會', this)">演唱會</button>
+        <button class="filter-chip" data-cat="音樂會" onclick="setCalCat('音樂會', this)">音樂會</button>
+      </div>
+
+      <div class="cal-grid-wrap">
+        <div class="cal-weekdays">
+          <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+        </div>
+        <div id="calDaysGrid" class="cal-days"></div>
+      </div>
+    </main>
+
+    <!-- 分頁 3：卡司庫 -->
+    <main id="tab-cast" class="page-content hidden">
+      <div class="search-box">
+        <span class="search-icon">🎭</span>
+        <input id="castSearch" type="text" placeholder="搜尋演員、歌手、樂團或角色名稱..." oninput="renderCastLibrary()" />
+      </div>
+      <div id="castLibraryList"></div>
+    </main>
+
+    <!-- 分頁 4：統計與備份 -->
+    <main id="tab-stats" class="page-content hidden">
+      <div id="statsContent"></div>
+    </main>
+
+    <!-- 底部導覽 -->
+    <nav class="bottom-nav">
+      <div class="bottom-nav-inner">
+        <button class="nav-item" data-tab="calendar" onclick="switchTab('calendar', this)">
+          <span class="nav-ico">📅</span>
+          <span>日曆</span>
+        </button>
+        <button class="nav-item active" data-tab="tickets" onclick="switchTab('tickets', this)">
+          <span class="nav-ico">🎟️</span>
+          <span>票根牆</span>
+        </button>
+        <button class="nav-item" data-tab="cast" onclick="switchTab('cast', this)">
+          <span class="nav-ico">🎭</span>
+          <span>卡司庫</span>
+        </button>
+        <button class="nav-item" data-tab="stats" onclick="switchTab('stats', this)">
+          <span class="nav-ico">📊</span>
+          <span>統計</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- 票根詳情 Modal -->
+  <div id="detailModal" class="modal-backdrop hidden" onclick="closeModalOnBackdrop(event, 'detailModal')">
+    <div class="modal-sheet" id="detailModalBody"></div>
+  </div>
+
+  <!-- 新增 / 編輯演出 Modal -->
+  <div id="formModal" class="modal-backdrop hidden" onclick="closeModalOnBackdrop(event, 'formModal')">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 id="formModalTitle">新增演出紀錄</h3>
+        <button class="icon-btn" onclick="closeModal('formModal')">✕</button>
+      </div>
+
+      <form id="showForm" onsubmit="saveShow(event)">
+        <input type="hidden" id="editShowId" />
+        <input type="hidden" id="existingPosterUrl" />
+
+        <div class="form-group">
+          <label class="form-label">演出海報（從手機相簿選取，自動抓取主色）</label>
+          <div class="poster-upload-box">
+            <div id="posterPreviewBox" class="poster-preview-thumb">🖼️</div>
+            <div style="flex:1; min-width:0;">
+              <input id="posterFileInput" type="file" accept="image/*" style="font-size:13px; width:100%;" onchange="handlePosterSelect(event)" />
+              <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
+                <span style="font-size:12px; color:var(--ink-muted);">票根標題色：</span>
+                <input id="themeColorInput" type="color" value="#2C2621" style="width:28px; height:22px; border:none; background:none; padding:0;" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">演出種類 *</label>
+            <select id="categoryInput" class="form-select" onchange="updateCastPlaceholders()">
+              <option value="音樂劇">音樂劇</option>
+              <option value="舞台劇">舞台劇</option>
+              <option value="演唱會">演唱會</option>
+              <option value="音樂會">音樂會</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">演出日期 *</label>
+            <input id="dateInput" type="date" class="form-input" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">演出名稱 *</label>
+          <input id="titleInput" type="text" class="form-input" placeholder="例如：Maybe Happy Ending" required />
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">開演時間</label>
+            <input id="timeInput" type="time" class="form-input" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">票價（含幣別）</label>
+            <div class="form-row-price">
+              <select id="currencyInput" class="form-select">
+                <option value="TWD">TWD</option>
+                <option value="KRW">KRW</option>
+                <option value="JPY">JPY</option>
+                <option value="USD">USD</option>
+                <option value="CAD">CAD</option>
+              </select>
+              <input id="priceInput" type="number" step="any" class="form-input" placeholder="0" />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">演出場館</label>
+            <input id="venueInput" type="text" class="form-input" placeholder="例如：國家戲劇院" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">座位</label>
+            <input id="seatInput" type="text" class="form-input" placeholder="例如：2樓 5排 6號" />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">售票系統</label>
+            <select id="ticketingInput" class="form-select">
+              <option value="">未指定</option>
+              <option value="OPENTIX">OPENTIX</option>
+              <option value="寬宏售票">寬宏售票</option>
+              <option value="UDN售票網">UDN售票網</option>
+              <option value="tixCraft 拓元">tixCraft 拓元</option>
+              <option value="KKTIX">KKTIX</option>
+              <option value="MNA 牛耳藝術">MNA 牛耳藝術</option>
+              <option value="年代售票">年代售票</option>
+              <option value="Klook">Klook</option>
+              <option value="NOL / Interpark">NOL / Interpark</option>
+              <option value="Ticketlink">Ticketlink</option>
+              <option value="Ticketmaster">Ticketmaster</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">購票 / 官網網址（選填）</label>
+            <input id="ticketUrlInput" type="url" class="form-input" placeholder="https://..." />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <label class="form-label" style="margin:0;">演員陣容 / 演出者（輸入名字即時比對歷史紀錄）</label>
+            <button type="button" class="btn-outline" style="padding:4px 10px; font-size:12px;" onclick="addCastRow()">＋ 新增一位</button>
+          </div>
+          <div id="castRowsContainer"></div>
+          <datalist id="knownArtistsDatalist"></datalist>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">觀劇心得 / 備忘</label>
+          <textarea id="memoInput" rows="3" class="form-textarea" placeholder="記錄當場亮點、謝幕氛圍或座位體感..."></textarea>
+        </div>
+
+        <button id="saveShowBtn" type="submit" class="btn-primary" style="width:100%; justify-content:center; padding:12px; font-size:15px;">儲存票根紀錄</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 演員歷史彈窗 Modal -->
+  <div id="artistModal" class="modal-backdrop hidden" onclick="closeModalOnBackdrop(event, 'artistModal')">
+    <div class="modal-sheet" id="artistModalBody"></div>
+  </div>
+
+  <!-- 管理員登入 / 註冊 Modal -->
+  <div id="authModal" class="modal-backdrop hidden" onclick="closeModalOnBackdrop(event, 'authModal')">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3>StageLog 帳號管理</h3>
+        <button class="icon-btn" onclick="closeModal('authModal')">✕</button>
+      </div>
+      <div id="authModalContent"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    // ==========================================
+    // 1. Supabase 連線設定
+    // ==========================================
+    const SUPABASE_URL = 'https://zmiuermgyjqzyuplszmo.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_73zKRMtKhEV5GgUQ7jsI8g_Y1BZYjDc';
+    const ADMIN_EMAIL = ''; // Keep the owner email out of the public repository.
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // ==========================================
+    // 2. 初始 9 場 2026 觀劇資料（首次登入自動寫入雲端）
+    // ==========================================
+    const INITIAL_SHOWS = [
+      {
+        title: 'Harry Potter and the Cursed Child',
+        category: '舞台劇',
+        show_date: '2026-01-24',
+        show_time: '12:15',
+        venue: 'TBS赤坂ACTシアター',
+        seat: '2樓 C排 6號',
+        price: 0,
+        currency: 'JPY',
+        ticketing: 'Klook',
+        ticket_url: '',
+        poster_url: '',
+        theme_color: '#2B3A4A',
+        memo: '東京赤坂場',
+        cast_list: [
+          { role: 'Scorpius Malfoy', actor: 'Scorpius Malfoy' },
+          { role: 'Draco Malfoy', actor: 'Draco Malfoy' }
+        ]
+      },
+      {
+        title: 'Lady Gaga: The MAYHEM Ball',
+        category: '演唱會',
+        show_date: '2026-01-25',
+        show_time: '18:00',
+        venue: '東京巨蛋',
+        seat: '2樓 12排 383號',
+        price: 0,
+        currency: 'JPY',
+        ticketing: '',
+        ticket_url: '',
+        poster_url: '',
+        theme_color: '#262223',
+        memo: '',
+        cast_list: [
+          { role: '歌手', actor: 'Lady Gaga' }
+        ]
+      },
+      {
+        title: 'Broadway Hits Live',
+        category: '音樂會',
+        show_date: '2026-04-19',
+        show_time: '13:00',
+        venue: '臺北流行音樂中心',
+        seat: '3樓 3A區 1排 9號',
+        price: 0,
+        currency: 'TWD',
+        ticketing: '',
+        ticket_url: '',
+        poster_url: '',
+        theme_color: '#6B3E2E',
+        memo: '',
+        cast_list: [
+          { role: '歌手', actor: 'Keala Settle' },
+          { role: '歌手', actor: 'Susan Egan' }
+        ]
+      },
+      {
+        title: '歌劇魅影 The Phantom of the Opera',
+        category: '音樂劇',
+        show_date: '2026-05-30',
+        show_time: '14:30',
+        venue: '臺中國家歌劇院大劇院',
+        seat: '4樓 G41區 1排 1號',
+        price: 0,
+        currency: 'TWD',
+        ticketing: '',
+        ticket_url: '',
+        poster_url: '',
+        theme_color: '#3B2326',
+        memo: '',
+        cast_list: [
+          { role: 'The Phantom', actor: 'Harry Mills' },
+          { role: 'Christine Daaé', actor: 'Caitlin Finnie' },
+          { role: 'Raoul', actor: 'Stanley Allyn Owen' }
+        ]
+      },
+      {
+        title: '萬世巨星 Jesus Christ Superstar',
+        category: '音樂劇',
+        show_date: '2026-06-20',
+        show_time: '14:30',
+        venue: '國家戲劇院',
+        seat: '2樓 2C排 14號',
+        price: 0,
+        currency: 'TWD',
+        ticketing: '寬宏售票',
+        ticket_url: '',
+        poster_url: '',
+        theme_color: '#5C3A21',
+        memo: '',
+        cast_list: [
+          { role: 'Jesus', actor: 'Luke Street' },
+          { role: 'Judas', actor: 'Javon King' },
+          { role: 'Mary Magdalene', actor: 'Hannah Richardson' }
+        ]
+      },
+      {
+        title: 'Final Fantasy 世界巡迴 水晶迴響 音樂會',
+        category: '音樂會',
+        show_date: '2026-06-28',
+        show_time: '13:30',
+        venue: '國家音樂廳',
+        seat: '2樓 1排 1號',
+        price: 0,
+        currency: 'TWD',
+        ticketing: 'MNA 牛耳藝術',
+        ticket_url: '',
+        poster_url: '',
+        theme_color: '#3A4A5A',
+        memo: '',
+        cast_list: [
+          { role: '鋼琴獨奏', actor: '鋼琴獨奏家' }
+        ]
+      },
+      {
+        title: '魔女宅急便 音樂劇',
+        category: '音樂劇',
+        show_date: '2026-07-18',
+        show_time: '14:30',
+        venue: '國家戲劇院',
+        seat: '2樓 5排 6號',
+        price: 0,
+        currency: 'TWD',
+        ticketing: 'MNA 牛耳藝術',
+        ticket_url: '',
+        poster_url: '',
+        theme_color: '#9E2A2B',
+        memo: '',
+        cast_list: []
+      },
+      {
+        title: 'Maybe Happy Ending',
+        category: '音樂劇',
+        show_date: '2026-08-08',
+        show_time: '14:30',
+        venue: '新北市藝文中心',
+        seat: '1樓 6排 30號',
+        price: 0,
+        currency: 'TWD',
+        ticketing: 'OPENTIX',
+        ticket_url: '',
+        poster_url: '',
+        theme_color: '#1E2D4A',
+        memo: '',
+        cast_list: [
+          { role: 'Claire', actor: '방민아' },
+          { role: 'Oliver', actor: '신성민' },
+          { role: 'James', actor: '이시안' }
+        ]
+      },
+      {
+        title: '勸世三姊妹',
+        category: '音樂劇',
+        show_date: '2026-08-13',
+        show_time: '19:30',
+        venue: '國家戲劇院',
+        seat: '2樓 1B排 1號',
+        price: 0,
+        currency: 'TWD',
+        ticketing: 'OPENTIX',
+        ticket_url: '',
+        poster_url: '',
+        theme_color: '#2F2A28',
+        memo: '',
+        cast_list: [
+          { role: '宋國珍', actor: '張芳瑜' },
+          { role: '宋國美', actor: '湯學佳' },
+          { role: '宋國豪', actor: '宮能安' },
+          { role: '大伯公', actor: '呂承祐' },
+          { role: '張大德', actor: '王為' }
+        ]
+      }
+    ];
+
+    // ==========================================
+    // 3. 全域狀態
+    // ==========================================
+    let currentUser = null;
+    let allShows = [];
+    let statusFilter = 'all';
+    let ticketCatFilter = '全部';
+    let calCatFilter = '全部';
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth(); // 0-11
+    let pendingPosterBlob = null;
+    let authMode = 'login'; // 'login' | 'signup'
+
+    // 概略匯率換算台幣（供統計頁面參考）
+    const FX_TO_TWD = {
+      TWD: 1,
+      KRW: 0.024,
+      JPY: 0.215,
+      USD: 32.5,
+      CAD: 23.2
+    };
+
+    // ==========================================
+    // 4. 初始化與登入狀態監聽
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', async () => {
+      const { data: { session } } = await sb.auth.getSession();
+      currentUser = session?.user || null;
+      updateAuthUI();
+      await loadShows(true);
+
+      sb.auth.onAuthStateChange(async (_event, session) => {
+        currentUser = session?.user || null;
+        updateAuthUI();
+        await loadShows(true);
+      });
+    });
+
+    function updateAuthUI() {
+      const btn = document.getElementById('authStatusBtn');
+      if (currentUser) {
+        btn.classList.add('logged-in');
+        btn.textContent = `✓ ${currentUser.email}`;
+      } else {
+        btn.classList.remove('logged-in');
+        btn.textContent = '未登入 · 點此登入 ›';
+      }
+    }
+
+    async function loadShows(autoSeedIfEmpty = false) {
+      const { data, error } = await sb
+        .from('shows')
+        .select('*')
+        .order('show_date', { ascending: false });
+
+      if (error) {
+        console.error('載入失敗:', error);
+        showToast('讀取資料庫失敗：' + error.message);
+        return;
+      }
+
+      allShows = data || [];
+
+      // 若已登入且資料庫完全是空的，自動寫入初始 9 場紀錄
+      if (autoSeedIfEmpty && currentUser && allShows.length === 0) {
+        const seedFlag = `stagelog_seeded_${currentUser.id}`;
+        if (!localStorage.getItem(seedFlag)) {
+          localStorage.setItem(seedFlag, '1');
+          await seedInitialShows();
+          return;
+        }
+      }
+
+      // 若日曆目前月份沒有劇，自動跳到最近有劇的月份方便瀏覽
+      if (allShows.length > 0 && !allShows.some(s => {
+        const d = parseLocalDate(s.show_date);
+        return d.getFullYear() === calYear && d.getMonth() === calMonth;
+      })) {
+        const latest = parseLocalDate(allShows[0].show_date);
+        calYear = latest.getFullYear();
+        calMonth = latest.getMonth();
+      }
+
+      refreshAllViews();
+    }
+
+    async function seedInitialShows() {
+      if (!currentUser) return;
+      showToast('正在為你匯入 2026 初始 9 場觀劇紀錄...');
+      const rows = INITIAL_SHOWS.map(item => ({
+        ...item,
+        user_id: currentUser.id
+      }));
+
+      const { error } = await sb.from('shows').insert(rows);
+      if (error) {
+        console.error('匯入失敗:', error);
+        showToast('匯入失敗（請確認信箱已完成驗證）：' + error.message);
+      } else {
+        showToast('✨ 已成功匯入 9 場觀劇紀錄！');
+        await loadShows(false);
+      }
+    }
+
+    function refreshAllViews() {
+      renderTickets();
+      renderCalendar();
+      renderCastLibrary();
+      renderStats();
+      updateKnownArtistsDatalist();
+    }
+
+    // ==========================================
+    // 5. 工具函式
+    // ==========================================
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function parseLocalDate(dateStr) {
+      const [y, m, d] = (dateStr || '2026-01-01').split('-').map(Number);
+      return new Date(y, (m || 1) - 1, d || 1);
+    }
+
+    function getTodayMidnight() {
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    function getDaysDiffFromToday(dateStr) {
+      const target = parseLocalDate(dateStr);
+      const today = getTodayMidnight();
+      return Math.round((target - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function formatDisplayDate(dateStr, timeStr) {
+      const d = parseLocalDate(dateStr);
+      const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const dow = days[d.getDay()];
+      return `${yyyy}/${mm}/${dd} (${dow})${timeStr ? ' ' + timeStr : ''}`;
+    }
+
+    function formatPrice(currency, price) {
+      const num = Number(price) || 0;
+      if (num === 0) return `${currency || 'TWD'} —`;
+      return `${currency || 'TWD'} ${num.toLocaleString()}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    // ==========================================
+    // 6. 分頁切換
+    // ==========================================
+    function switchTab(tabName, btnEl) {
+      ['tickets', 'calendar', 'cast', 'stats'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+    }
+
+    // ==========================================
+    // 7. 票根牆渲染
+    // ==========================================
+    function setStatusFilter(status, btn) {
+      statusFilter = status;
+      document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderTickets();
+    }
+
+    function setTicketCat(cat, btn) {
+      ticketCatFilter = cat;
+      document.querySelectorAll('#ticketCatChips .filter-chip').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderTickets();
+    }
+
+    function renderTickets() {
+      const q = (document.getElementById('ticketSearch').value || '').trim().toLowerCase();
+
+      const upcomingCount = allShows.filter(s => getDaysDiffFromToday(s.show_date) >= 0).length;
+      const watchedCount = allShows.length - upcomingCount;
+      document.getElementById('cnt-all').textContent = allShows.length;
+      document.getElementById('cnt-upcoming').textContent = upcomingCount;
+      document.getElementById('cnt-watched').textContent = watchedCount;
+
+      const filtered = allShows.filter(show => {
+        const diff = getDaysDiffFromToday(show.show_date);
+        if (statusFilter === 'upcoming' && diff < 0) return false;
+        if (statusFilter === 'watched' && diff >= 0) return false;
+        if (ticketCatFilter !== '全部' && show.category !== ticketCatFilter) return false;
+
+        if (q) {
+          const castText = (show.cast_list || []).map(c => `${c.role || ''} ${c.actor || ''}`).join(' ');
+          const haystack = `${show.title} ${show.venue} ${show.seat} ${show.ticketing} ${show.category} ${castText}`.toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const listEl = document.getElementById('ticketList');
+      if (filtered.length === 0) {
+        if (!currentUser && allShows.length === 0) {
+          listEl.innerHTML = `<div class="empty-state">尚未登入帳號。<br/>請點擊上方「未登入 · 點此登入」登入管理員帳號，系統會自動匯入你的 9 場觀劇紀錄！</div>`;
+        } else {
+          listEl.innerHTML = `<div class="empty-state">找不到符合條件的票根紀錄</div>`;
+        }
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(show => {
+        const diff = getDaysDiffFromToday(show.show_date);
+        const ddayBadge = diff > 0
+          ? `<span class="dday-badge">D-${diff}</span>`
+          : (diff === 0 ? `<span class="dday-badge">TODAY</span>` : '');
+
+        const castList = Array.isArray(show.cast_list) ? show.cast_list : [];
+        const castSummary = castList.length > 0
+          ? castList.map(c => c.role && c.role !== c.actor ? `${c.role} · ${c.actor}` : c.actor).join(' / ')
+          : '尚未填寫卡司（點開可編輯）';
+
+        const posterHtml = show.poster_url
+          ? `<img src="${escapeHtml(show.poster_url)}" alt="${escapeHtml(show.title)}" loading="lazy" />`
+          : `<div class="poster-fallback" style="--poster-c1:${escapeHtml(show.theme_color || '#2C2621')}">
+               <span class="poster-fallback-cat">${escapeHtml(show.category)}</span>
+               <div class="poster-fallback-title">${escapeHtml(show.title)}</div>
+               <span class="poster-fallback-sub">點開上傳海報</span>
+             </div>`;
+
+        const ticketingHtml = show.ticketing
+          ? (show.ticket_url
+              ? `<a class="ticketing-tag" href="${escapeHtml(show.ticket_url)}" target="_blank" onclick="event.stopPropagation()">🎫 ${escapeHtml(show.ticketing)} ↗</a>`
+              : `<span class="ticketing-tag">🎫 ${escapeHtml(show.ticketing)}</span>`)
+          : `<span style="font-size:11.5px; color:var(--ink-muted);">${escapeHtml(show.category)}</span>`;
+
+        return `
+          <article class="ticket-card" onclick="openShowDetail('${show.id}')">
+            <div class="ticket-poster">${posterHtml}</div>
+            <div class="ticket-stub-divider">
+              <div class="ticket-notch-top"></div>
+              <div class="ticket-dashed-line"></div>
+              <div class="ticket-notch-bottom"></div>
+            </div>
+            <div class="ticket-body">
+              <div class="ticket-header-band" style="--band-color:${escapeHtml(show.theme_color || '#2C2621')}">
+                <div class="ticket-title">${escapeHtml(show.title)}</div>
+                ${ddayBadge}
+              </div>
+              <div class="ticket-details">
+                <div class="ticket-date">${escapeHtml(formatDisplayDate(show.show_date, show.show_time))}</div>
+                <div class="ticket-cast-line">${escapeHtml(castSummary)}</div>
+                <div class="ticket-venue">${escapeHtml(show.venue || '未填寫場館')}</div>
+                <div class="ticket-seat">${escapeHtml(show.seat || '未填寫座位')}</div>
+                <div class="ticket-footer">
+                  ${ticketingHtml}
+                  <div class="ticket-price">${escapeHtml(formatPrice(show.currency, show.price))}</div>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // ==========================================
+    // 8. 日曆渲染（滿版海報格）
+    // ==========================================
+    function setCalCat(cat, btn) {
+      calCatFilter = cat;
+      document.querySelectorAll('#calCatChips .filter-chip').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderCalendar();
+    }
+
+    function changeMonth(delta) {
+      calMonth += delta;
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      if (calMonth > 11) { calMonth = 0; calYear++; }
+      renderCalendar();
+    }
+
+    function jumpToYearMonth(y, m) {
+      calYear = y;
+      calMonth = m;
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const filteredShows = allShows.filter(s => calCatFilter === '全部' || s.category === calCatFilter);
+
+      // 快速跳轉月份膠囊
+      const ymMap = new Map();
+      [...filteredShows].sort((a, b) => a.show_date.localeCompare(b.show_date)).forEach(s => {
+        const d = parseLocalDate(s.show_date);
+        const key = `${d.getFullYear()}-${d.getMonth()}`;
+        if (!ymMap.has(key)) ymMap.set(key, { y: d.getFullYear(), m: d.getMonth(), list: [] });
+        ymMap.get(key).list.push(s);
+      });
+
+      const quickBar = document.getElementById('quickMonthsBar');
+      if (ymMap.size > 0) {
+        quickBar.innerHTML = `<span class="quick-label">快速跳轉：</span>` + Array.from(ymMap.values()).map(item => {
+          const active = item.y === calYear && item.m === calMonth ? 'active' : '';
+          const label = item.list.length === 1
+            ? `${item.y}/${String(item.m + 1).padStart(2, '0')} (${item.list[0].title.slice(0, 6)})`
+            : `${item.y}/${String(item.m + 1).padStart(2, '0')} (${item.list.length}場)`;
+          return `<button class="filter-chip ${active}" style="padding:4px 10px; font-size:12px;" onclick="jumpToYearMonth(${item.y}, ${item.m})">${escapeHtml(label)}</button>`;
+        }).join('');
+      } else {
+        quickBar.innerHTML = '';
+      }
+
+      document.getElementById('calMonthHeading').textContent = `${calYear}年 ${calMonth + 1}月`;
+
+      const monthShows = filteredShows.filter(s => {
+        const d = parseLocalDate(s.show_date);
+        return d.getFullYear() === calYear && d.getMonth() === calMonth;
+      });
+      document.getElementById('calMonthSub').textContent = `本月共排定 ${monthShows.length} 場演出`;
+
+      const firstDay = new Date(calYear, calMonth, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7; // 週一為首日
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+      let cellsHtml = '';
+      for (let i = 0; i < startOffset; i++) {
+        cellsHtml += `<div class="cal-cell empty"></div>`;
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateObj = new Date(calYear, calMonth, day);
+        const dow = dateObj.getDay();
+        const dowClass = dow === 0 ? 'sun' : (dow === 6 ? 'sat' : '');
+        const isoDate = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dayShows = monthShows.filter(s => s.show_date === isoDate);
+
+        if (dayShows.length === 0) {
+          cellsHtml += `<div class="cal-cell ${dowClass}"><span class="cal-cell-num">${day}</span></div>`;
+        } else {
+          const primary = dayShows[0];
+          const inner = primary.poster_url
+            ? `<img class="cal-full-poster" src="${escapeHtml(primary.poster_url)}" alt="${escapeHtml(primary.title)}" />`
+            : `<div class="cal-full-fallback" style="--cell-color:${escapeHtml(primary.theme_color || '#2C2621')}">${escapeHtml(primary.title)}</div>`;
+          const multiBadge = dayShows.length > 1 ? `<span class="cal-multi-badge">+${dayShows.length - 1}</span>` : '';
+          cellsHtml += `
+            <div class="cal-cell has-show" onclick="openShowDetail('${primary.id}')">
+              <span class="cal-cell-num">${day}</span>
+              ${inner}
+              ${multiBadge}
+            </div>
+          `;
+        }
+      }
+
+      document.getElementById('calDaysGrid').innerHTML = cellsHtml;
+    }
+
+    // ==========================================
+    // 9. 卡司庫與演員歷史反查
+    // ==========================================
+    function buildArtistMap() {
+      const map = new Map();
+      allShows.forEach(show => {
+        const list = Array.isArray(show.cast_list) ? show.cast_list : [];
+        list.forEach(c => {
+          const actor = (c.actor || '').trim();
+          if (!actor) return;
+          if (!map.has(actor)) map.set(actor, []);
+          map.get(actor).push({
+            showId: show.id,
+            title: show.title,
+            category: show.category,
+            date: show.show_date,
+            role: (c.role || '').trim(),
+            isUpcoming: getDaysDiffFromToday(show.show_date) >= 0
+          });
+        });
+      });
+      return map;
+    }
+
+    function updateKnownArtistsDatalist() {
+      const map = buildArtistMap();
+      const dl = document.getElementById('knownArtistsDatalist');
+      dl.innerHTML = Array.from(map.keys()).map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
+    }
+
+    function renderCastLibrary() {
+      const q = (document.getElementById('castSearch').value || '').trim().toLowerCase();
+      const map = buildArtistMap();
+      let entries = Array.from(map.entries()).map(([actor, records]) => ({
+        actor,
+        records: records.sort((a, b) => b.date.localeCompare(a.date))
+      }));
+
+      entries.sort((a, b) => b.records.length - a.records.length);
+
+      if (q) {
+        entries = entries.filter(e =>
+          e.actor.toLowerCase().includes(q) ||
+          e.records.some(r => r.title.toLowerCase().includes(q) || r.role.toLowerCase().includes(q))
+        );
+      }
+
+      const container = document.getElementById('castLibraryList');
+      if (entries.length === 0) {
+        container.innerHTML = `<div class="empty-state">尚無符合的演員或歌手紀錄</div>`;
+        return;
+      }
+
+      container.innerHTML = entries.map(e => {
+        const chips = e.records.map(r => {
+          const tag = r.isUpcoming ? '🔜 ' : '';
+          const rolePart = r.role && r.role !== e.actor ? `（${r.role}）` : '';
+          return `<span class="cast-role-item">${tag}${escapeHtml(r.date.slice(0, 7))} 《${escapeHtml(r.title)}》${escapeHtml(rolePart)}</span>`;
+        }).join('');
+
+        return `
+          <div class="cast-card" onclick="openArtistHistory('${escapeHtml(e.actor)}')">
+            <div class="cast-card-top">
+              <div class="cast-name">${escapeHtml(e.actor)}</div>
+              <div class="cast-count-badge">共 ${e.records.length} 場</div>
+            </div>
+            <div class="cast-role-chips">${chips}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openArtistHistory(actorName) {
+      const map = buildArtistMap();
+      const records = (map.get(actorName) || []).sort((a, b) => b.date.localeCompare(a.date));
+
+      const rowsHtml = records.map(r => {
+        const statusBadge = r.isUpcoming
+          ? `<span style="background:var(--accent-gold-bg); color:#8A5E1B; padding:2px 6px; border-radius:5px; font-size:11px; font-weight:700;">即將上演</span>`
+          : `<span style="background:var(--bg-soft); color:var(--ink-secondary); padding:2px 6px; border-radius:5px; font-size:11px;">已觀賞</span>`;
+        const roleLine = r.role && r.role !== actorName ? `飾演 / 身分：<strong>${escapeHtml(r.role)}</strong>` : `演出類型：${escapeHtml(r.category)}`;
+        return `
+          <div style="background:var(--bg-card); border:1px solid var(--border-paper); border-radius:12px; padding:11px 13px; margin-bottom:8px; cursor:pointer;" onclick="closeModal('artistModal'); openShowDetail('${r.showId}')">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+              <strong style="font-size:14.5px;">${escapeHtml(r.title)}</strong>
+              ${statusBadge}
+            </div>
+            <div style="font-size:12.5px; color:var(--ink-secondary);">${escapeHtml(r.date)} · ${roleLine}</div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('artistModalBody').innerHTML = `
+        <div class="modal-head">
+          <h3>🎭 ${escapeHtml(actorName)} 的觀劇足跡（${records.length} 場）</h3>
+          <button class="icon-btn" onclick="closeModal('artistModal')">✕</button>
+        </div>
+        ${rowsHtml}
+      `;
+      document.getElementById('artistModal').classList.remove('hidden');
+    }
+
+    // ==========================================
+    // 10. 統計與 CSV 匯出
+    // ==========================================
+    function renderStats() {
+      const total = allShows.length;
+      const upcoming = allShows.filter(s => getDaysDiffFromToday(s.show_date) >= 0).length;
+      const watched = total - upcoming;
+      const uniqueArtists = buildArtistMap().size;
+
+      // 多幣別加總
+      const currMap = {};
+      let approxTwd = 0;
+      allShows.forEach(s => {
+        const amt = Number(s.price) || 0;
+        if (amt > 0) {
+          const cur = s.currency || 'TWD';
+          currMap[cur] = (currMap[cur] || 0) + amt;
+          approxTwd += amt * (FX_TO_TWD[cur] || 1);
+        }
+      });
+
+      // 劇種分布
+      const catMap = { '音樂劇': 0, '舞台劇': 0, '演唱會': 0, '音樂會': 0 };
+      allShows.forEach(s => {
+        catMap[s.category] = (catMap[s.category] || 0) + 1;
+      });
+
+      const currRows = Object.keys(currMap).length > 0
+        ? Object.entries(currMap).map(([cur, sum]) => `
+            <div class="stat-row">
+              <span>${escapeHtml(cur)} 原始花費</span>
+              <strong>${escapeHtml(cur)} ${sum.toLocaleString()}</strong>
+            </div>
+          `).join('') + `
+            <div class="stat-row" style="color:#8A5E1B;">
+              <span>約合新台幣總計（參考匯率）</span>
+              <strong>NT$ ${Math.round(approxTwd).toLocaleString()}</strong>
+            </div>`
+        : `<div class="stat-row"><span style="color:var(--ink-muted);">尚未填入票價金額（點開票根可補填）</span></div>`;
+
+      const catRows = Object.entries(catMap).map(([cat, cnt]) => `
+        <div class="stat-row">
+          <span>${escapeHtml(cat)}</span>
+          <strong>${cnt} 場</strong>
+        </div>
+      `).join('');
+
+      document.getElementById('statsContent').innerHTML = `
+        <div class="stat-grid">
+          <div class="stat-box">
+            <div class="stat-label">總收藏場次</div>
+            <div class="stat-val">${total} 場</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">已觀賞 / 待看</div>
+            <div class="stat-val">${watched} / ${upcoming}</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">解鎖卡司 / 藝人</div>
+            <div class="stat-val">${uniqueArtists} 位</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">約合台幣總額</div>
+            <div class="stat-val" style="font-size:18px;">NT$ ${Math.round(approxTwd).toLocaleString()}</div>
+          </div>
+        </div>
+
+        <div class="stat-section">
+          <h3>💰 多幣別票價統計</h3>
+          ${currRows}
+        </div>
+
+        <div class="stat-section">
+          <h3>🎭 演出種類分布</h3>
+          ${catRows}
+        </div>
+
+        <button class="btn-outline" style="width:100%; padding:12px;" onclick="exportCSV()">📥 匯出全部觀劇紀錄（CSV / Excel 備份）</button>
+      `;
+    }
+
+    function exportCSV() {
+      const headers = ['日期', '時間', '種類', '劇名', '場館', '座位', '幣別', '票價', '售票系統', '購票網址', '卡司陣容', '心得'];
+      const rows = allShows.map(s => {
+        const castStr = (s.cast_list || []).map(c => `${c.role}:${c.actor}`).join(' | ');
+        return [
+          s.show_date, s.show_time, s.category, s.title, s.venue, s.seat,
+          s.currency, s.price, s.ticketing, s.ticket_url, castStr, s.memo
+        ].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',');
+      });
+      const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `StageLog_備份_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // ==========================================
+    // 11. 票根詳情 Modal
+    // ==========================================
+    function openShowDetail(showId) {
+      const show = allShows.find(s => s.id === showId);
+      if (!show) return;
+
+      const castList = Array.isArray(show.cast_list) ? show.cast_list : [];
+      const castHtml = castList.length > 0
+        ? castList.map(c => {
+            const label = c.role && c.role !== c.actor ? `${c.role} · ${c.actor}` : c.actor;
+            return `<span class="actor-pill" onclick="closeModal('detailModal'); openArtistHistory('${escapeHtml(c.actor)}')">${escapeHtml(label)} ›</span>`;
+          }).join('')
+        : `<span style="color:var(--ink-muted);">尚未填寫</span>`;
+
+      const posterHero = show.poster_url
+        ? `<img class="detail-poster-hero" src="${escapeHtml(show.poster_url)}" alt="${escapeHtml(show.title)}" />`
+        : '';
+
+      const ticketLinkHtml = show.ticketing
+        ? (show.ticket_url
+            ? `<a href="${escapeHtml(show.ticket_url)}" target="_blank" style="color:#8A5E1B; font-weight:700;">${escapeHtml(show.ticketing)} ↗</a>`
+            : escapeHtml(show.ticketing))
+        : '—';
+
+      const actionBtns = currentUser
+        ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px;">
+             <button class="btn-outline" onclick="openEditForm('${show.id}')">✏️ 編輯紀錄 / 上傳海報</button>
+             <button class="btn-danger" onclick="deleteShow('${show.id}')">🗑️ 刪除這場</button>
+           </div>`
+        : `<button class="btn-outline" style="width:100%; margin-top:12px;" onclick="closeModal('detailModal'); openAuthModal();">登入帳號後即可編輯或上傳海報</button>`;
+
+      document.getElementById('detailModalBody').innerHTML = `
+        <div class="modal-head">
+          <h3>${escapeHtml(show.title)}</h3>
+          <button class="icon-btn" onclick="closeModal('detailModal')">✕</button>
+        </div>
+        ${posterHero}
+        <div class="detail-table">
+          <div class="detail-row"><div class="detail-key">日期時間</div><div class="detail-val">${escapeHtml(formatDisplayDate(show.show_date, show.show_time))}</div></div>
+          <div class="detail-row"><div class="detail-key">演出種類</div><div class="detail-val">${escapeHtml(show.category)}</div></div>
+          <div class="detail-row"><div class="detail-key">演出場館</div><div class="detail-val">${escapeHtml(show.venue || '—')}</div></div>
+          <div class="detail-row"><div class="detail-key">座位資訊</div><div class="detail-val">${escapeHtml(show.seat || '—')}</div></div>
+          <div class="detail-row"><div class="detail-key">票價金額</div><div class="detail-val">${escapeHtml(formatPrice(show.currency, show.price))}</div></div>
+          <div class="detail-row"><div class="detail-key">售票系統</div><div class="detail-val">${ticketLinkHtml}</div></div>
+          <div class="detail-row"><div class="detail-key">演出陣容</div><div class="detail-val">${castHtml}</div></div>
+          <div class="detail-row"><div class="detail-key">觀劇心得</div><div class="detail-val" style="white-space:pre-line;">${escapeHtml(show.memo || '—')}</div></div>
+        </div>
+        ${actionBtns}
+      `;
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    // ==========================================
+    // 12. 新增 / 編輯表單 ＋ 卡司即時回憶小提醒
+    // ==========================================
+    function handleAddClick() {
+      if (!currentUser) {
+        openAuthModal();
+        showToast('請先登入管理員帳號才能新增演出');
+        return;
+      }
+      openCreateForm();
+    }
+
+    function openCreateForm() {
+      document.getElementById('formModalTitle').textContent = '新增演出紀錄';
+      document.getElementById('showForm').reset();
+      document.getElementById('editShowId').value = '';
+      document.getElementById('existingPosterUrl').value = '';
+      document.getElementById('themeColorInput').value = '#2C2621';
+      document.getElementById('posterPreviewBox').innerHTML = '🖼️';
+      pendingPosterBlob = null;
+
+      document.getElementById('castRowsContainer').innerHTML = '';
+      addCastRow();
+      document.getElementById('formModal').classList.remove('hidden');
+    }
+
+    function openEditForm(showId) {
+      const show = allShows.find(s => s.id === showId);
+      if (!show) return;
+
+      closeModal('detailModal');
+      document.getElementById('formModalTitle').textContent = '編輯演出紀錄';
+      document.getElementById('editShowId').value = show.id;
+      document.getElementById('existingPosterUrl').value = show.poster_url || '';
+      document.getElementById('categoryInput').value = show.category || '音樂劇';
+      document.getElementById('dateInput').value = show.show_date || '';
+      document.getElementById('titleInput').value = show.title || '';
+      document.getElementById('timeInput').value = show.show_time || '';
+      document.getElementById('currencyInput').value = show.currency || 'TWD';
+      document.getElementById('priceInput').value = show.price || '';
+      document.getElementById('venueInput').value = show.venue || '';
+      document.getElementById('seatInput').value = show.seat || '';
+      document.getElementById('ticketingInput').value = show.ticketing || '';
+      document.getElementById('ticketUrlInput').value = show.ticket_url || '';
+      document.getElementById('themeColorInput').value = show.theme_color || '#2C2621';
+      document.getElementById('memoInput').value = show.memo || '';
+      document.getElementById('posterFileInput').value = '';
+      pendingPosterBlob = null;
+
+      if (show.poster_url) {
+        document.getElementById('posterPreviewBox').innerHTML = `<img src="${escapeHtml(show.poster_url)}" style="width:100%; height:100%; object-fit:cover;" />`;
+      } else {
+        document.getElementById('posterPreviewBox').innerHTML = '🖼️';
+      }
+
+      const container = document.getElementById('castRowsContainer');
+      container.innerHTML = '';
+      const list = Array.isArray(show.cast_list) && show.cast_list.length > 0 ? show.cast_list : [{ role: '', actor: '' }];
+      list.forEach(c => addCastRow(c.role || '', c.actor || ''));
+
+      document.getElementById('formModal').classList.remove('hidden');
+    }
+
+    function getCastPlaceholders() {
+      const cat = document.getElementById('categoryInput').value;
+      if (cat === '演唱會') return { role: '身分（如：主唱 / 嘉賓）', actor: '歌手 / 團體名稱' };
+      if (cat === '音樂會') return { role: '編制（如：指揮 / 鋼琴）', actor: '樂團 / 演奏家名稱' };
+      return { role: '角色名稱（如：Oliver）', actor: '演員姓名（如：신성민）' };
+    }
+
+    function updateCastPlaceholders() {
+      const ph = getCastPlaceholders();
+      document.querySelectorAll('.cast-role-input').forEach(el => el.placeholder = ph.role);
+      document.querySelectorAll('.cast-actor-input').forEach(el => el.placeholder = ph.actor);
+    }
+
+    function addCastRow(roleVal = '', actorVal = '') {
+      const ph = getCastPlaceholders();
+      const row = document.createElement('div');
+      row.className = 'cast-input-block';
+      row.innerHTML = `
+        <div class="cast-input-grid">
+          <input type="text" class="form-input cast-role-input" style="padding:8px 10px; font-size:13px;" placeholder="${ph.role}" value="${escapeHtml(roleVal)}" />
+          <input type="text" list="knownArtistsDatalist" class="form-input cast-actor-input" style="padding:8px 10px; font-size:13px;" placeholder="${ph.actor}" value="${escapeHtml(actorVal)}" oninput="checkActorMemory(this)" />
+          <button type="button" class="icon-btn" style="width:30px; height:30px; font-size:13px;" onclick="this.closest('.cast-input-block').remove()">✕</button>
+        </div>
+        <div class="memory-slot"></div>
+      `;
+      document.getElementById('castRowsContainer').appendChild(row);
+      if (actorVal) {
+        checkActorMemory(row.querySelector('.cast-actor-input'));
+      }
+    }
+
+    // 即時比對歷史演員紀錄！
+    function checkActorMemory(inputEl) {
+      const name = inputEl.value.trim();
+      const slot = inputEl.closest('.cast-input-block').querySelector('.memory-slot');
+      if (!name) {
+        slot.innerHTML = '';
+        return;
+      }
+
+      const editingId = document.getElementById('editShowId').value;
+      const matches = [];
+
+      allShows.forEach(show => {
+        if (show.id === editingId) return;
+        const list = Array.isArray(show.cast_list) ? show.cast_list : [];
+        list.forEach(c => {
+          if ((c.actor || '').trim().toLowerCase() === name.toLowerCase()) {
+            matches.push({
+              date: show.show_date,
+              title: show.title,
+              category: show.category,
+              role: (c.role || '').trim()
+            });
+          }
+        });
+      });
+
+      if (matches.length > 0) {
+        matches.sort((a, b) => b.date.localeCompare(a.date));
+        const lines = matches.map(m => {
+          const roleText = m.role && m.role.toLowerCase() !== name.toLowerCase() ? ` 飾 <strong>${escapeHtml(m.role)}</strong>` : `（${escapeHtml(m.category)}）`;
+          return `• ${escapeHtml(m.date)}《${escapeHtml(m.title)}》${roleText}`;
+        }).join('<br/>');
+        slot.innerHTML = `
+          <div class="memory-reminder">
+            ✨ <strong>你看過 ${escapeHtml(name)} ${matches.length} 次！</strong><br/>
+            ${lines}
+          </div>
+        `;
+      } else {
+        slot.innerHTML = `<div class="memory-reminder new-cast">🆕 初次見面！解鎖新卡司「${escapeHtml(name)}」</div>`;
+      }
+    }
+
+    // 壓縮海報並自動抓取主色
+    function handlePosterSelect(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 900;
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          // 抽取平均深色調作為票根標題色
+          try {
+            const sample = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            let r = 0, g = 0, b = 0, count = 0;
+            for (let i = 0; i < sample.length; i += 40) {
+              r += sample[i];
+              g += sample[i + 1];
+              b += sample[i + 2];
+              count++;
+            }
+            // 稍微壓深確保白色標題字清晰可讀
+            r = Math.round((r / count) * 0.72);
+            g = Math.round((g / count) * 0.72);
+            b = Math.round((b / count) * 0.72);
+            const hex = '#' + [r, g, b].map(x => Math.max(20, Math.min(220, x)).toString(16).padStart(2, '0')).join('');
+            document.getElementById('themeColorInput').value = hex;
+          } catch (_) {}
+
+          document.getElementById('posterPreviewBox').innerHTML = `<img src="${canvas.toDataURL('image/jpeg', 0.85)}" style="width:100%; height:100%; object-fit:cover;" />`;
+          canvas.toBlob(blob => {
+            pendingPosterBlob = blob;
+          }, 'image/jpeg', 0.85);
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function saveShow(e) {
+      e.preventDefault();
+      if (!currentUser) {
+        showToast('請先登入帳號');
+        return;
+      }
+
+      const saveBtn = document.getElementById('saveShowBtn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = '儲存中...';
+
+      try {
+        let posterUrl = document.getElementById('existingPosterUrl').value;
+
+        // 若有新上傳海報，依照 RLS 規則存至 <user-id>/<filename>
+        if (pendingPosterBlob) {
+          const filePath = `${currentUser.id}/${Date.now()}.jpg`;
+          const { error: uploadErr } = await sb.storage
+            .from('posters')
+            .upload(filePath, pendingPosterBlob, { contentType: 'image/jpeg', upsert: true });
+
+          if (uploadErr) throw uploadErr;
+
+          const { data: pubData } = sb.storage.from('posters').getPublicUrl(filePath);
+          posterUrl = pubData.publicUrl;
+        }
+
+        const castList = [];
+        document.querySelectorAll('#castRowsContainer .cast-input-block').forEach(block => {
+          const role = block.querySelector('.cast-role-input').value.trim();
+          const actor = block.querySelector('.cast-actor-input').value.trim();
+          if (actor || role) {
+            castList.push({ role, actor: actor || role });
+          }
+        });
+
+        const payload = {
+          user_id: currentUser.id,
+          title: document.getElementById('titleInput').value.trim(),
+          category: document.getElementById('categoryInput').value,
+          show_date: document.getElementById('dateInput').value,
+          show_time: document.getElementById('timeInput').value,
+          venue: document.getElementById('venueInput').value.trim(),
+          seat: document.getElementById('seatInput').value.trim(),
+          currency: document.getElementById('currencyInput').value,
+          price: Number(document.getElementById('priceInput').value) || 0,
+          ticketing: document.getElementById('ticketingInput').value,
+          ticket_url: document.getElementById('ticketUrlInput').value.trim(),
+          theme_color: document.getElementById('themeColorInput').value,
+          poster_url: posterUrl,
+          memo: document.getElementById('memoInput').value.trim(),
+          cast_list: castList
+        };
+
+        const editId = document.getElementById('editShowId').value;
+        if (editId) {
+          const { error } = await sb.from('shows').update(payload).eq('id', editId);
+          if (error) throw error;
+          showToast('✓ 已更新演出紀錄');
+        } else {
+          const { error } = await sb.from('shows').insert([payload]);
+          if (error) throw error;
+          showToast('🎟️ 已新增票根紀錄');
+        }
+
+        closeModal('formModal');
+        await loadShows(false);
+      } catch (err) {
+        console.error(err);
+        showToast('儲存失敗：' + (err.message || '請確認已驗證信箱'));
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '儲存票根紀錄';
+      }
+    }
+
+    async function deleteShow(showId) {
+      if (!confirm('確定要刪除這場演出紀錄嗎？')) return;
+      const { error } = await sb.from('shows').delete().eq('id', showId);
+      if (error) {
+        showToast('刪除失敗：' + error.message);
+      } else {
+        closeModal('detailModal');
+        showToast('已刪除演出紀錄');
+        await loadShows(false);
+      }
+    }
+
+    // ==========================================
+    // 13. 管理員登入 / 註冊 Modal
+    // ==========================================
+    function openAuthModal() {
+      const box = document.getElementById('authModalContent');
+      if (currentUser) {
+        box.innerHTML = `
+          <div style="background:var(--bg-card); border:1px solid var(--border-paper); border-radius:14px; padding:14px; margin-bottom:12px;">
+            <div style="font-size:12px; color:var(--ink-muted);">目前登入帳號</div>
+            <div style="font-size:15px; font-weight:700; margin-top:4px;">${escapeHtml(currentUser.email)}</div>
+          </div>
+          <button class="btn-outline" style="width:100%; margin-bottom:10px;" onclick="manualSeedMissing()">📥 補匯入初始 9 場預設紀錄（不重複寫入）</button>
+          <button class="btn-danger" style="width:100%;" onclick="logoutUser()">登出帳號</button>
+        `;
+      } else {
+        box.innerHTML = `
+          <div class="seg-control" style="grid-template-columns:1fr 1fr;">
+            <button type="button" class="seg-btn ${authMode === 'login' ? 'active' : ''}" onclick="authMode='login'; openAuthModal();">登入</button>
+            <button type="button" class="seg-btn ${authMode === 'signup' ? 'active' : ''}" onclick="authMode='signup'; openAuthModal();">首次註冊</button>
+          </div>
+          <form onsubmit="submitAuth(event)">
+            <div class="form-group">
+              <label class="form-label">管理員 Email（須與 RLS 授權信箱一致）</label>
+              <input id="authEmail" type="email" class="form-input" value="${ADMIN_EMAIL}" placeholder="請輸入管理員 Email" autocomplete="email" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">密碼（至少 6 碼）</label>
+              <input id="authPassword" type="password" class="form-input" placeholder="請輸入密碼" minlength="6" required />
+            </div>
+            <button type="submit" class="btn-primary" style="width:100%; justify-content:center; padding:12px;">
+              ${authMode === 'login' ? '登入並同步資料' : '註冊並寄送驗證信'}
+            </button>
+          </form>
+          <p style="font-size:12px; color:var(--ink-muted); margin-top:10px; line-height:1.5;">
+            第一次使用請先切到「首次註冊」設定密碼，並到 Gmail 點擊 Supabase 寄來的驗證連結，完成後回來登入即可自動匯入 9 場觀劇資料。
+          </p>
+        `;
+      }
+      document.getElementById('authModal').classList.remove('hidden');
+    }
+
+    async function submitAuth(e) {
+      e.preventDefault();
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPassword').value;
+
+      if (authMode === 'signup') {
+        const { error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
+        if (error) {
+          showToast('註冊失敗：' + error.message);
+        } else {
+          showToast('✉️ 驗證信已寄出！請到 Gmail 點擊確認連結');
+          authMode = 'login';
+          openAuthModal();
+        }
+      } else {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) {
+          showToast('登入失敗：' + error.message);
+        } else {
+          closeModal('authModal');
+          showToast('✓ 登入成功！');
+        }
+      }
+    }
+
+    async function manualSeedMissing() {
+      if (!currentUser) return;
+      const existingKeys = new Set(allShows.map(s => `${s.show_date}_${s.title}`));
+      const toInsert = INITIAL_SHOWS
+        .filter(item => !existingKeys.has(`${item.show_date}_${item.title}`))
+        .map(item => ({ ...item, user_id: currentUser.id }));
+
+      if (toInsert.length === 0) {
+        showToast('這 9 場紀錄都已經在資料庫裡囉！');
+        return;
+      }
+
+      const { error } = await sb.from('shows').insert(toInsert);
+      if (error) {
+        showToast('匯入失敗：' + error.message);
+      } else {
+        closeModal('authModal');
+        showToast(`✨ 已補匯入 ${toInsert.length} 場紀錄！`);
+        await loadShows(false);
+      }
+    }
+
+    async function logoutUser() {
+      await sb.auth.signOut();
+      closeModal('authModal');
+      showToast('已登出');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function closeModalOnBackdrop(e, id) {
+      if (e.target.id === id) closeModal(id);
+    }
+  </script>
+</body>
+</html>
