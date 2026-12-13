@@ -1371,6 +1371,11 @@
     <div class="modal-sheet" id="yearModalBody"></div>
   </div>
 
+  <!-- 年度回顧圖卡預覽 Modal -->
+  <div id="recapModal" class="modal-backdrop hidden" onclick="closeModalOnBackdrop(event, 'recapModal')">
+    <div class="modal-sheet" id="recapModalBody"></div>
+  </div>
+
   <!-- 演員歷史彈窗 Modal -->
   <div id="artistModal" class="modal-backdrop hidden" onclick="closeModalOnBackdrop(event, 'artistModal')">
     <div class="modal-sheet" id="artistModalBody"></div>
@@ -1407,6 +1412,9 @@
     let ticketCatFilter = '全部';
     let ticketYearFilter = 'all';
     let yearListOrder = 'asc';
+    let recapYear = null;
+    let recapRatio = '9:16';
+    let recapShowMoney = true;
     let calCatFilter = '全部';
     let calYear = new Date().getFullYear();
     let calMonth = new Date().getMonth(); // 0-11
@@ -2201,8 +2209,9 @@
         <div style="font-size:13px; color:var(--ink-secondary); margin-bottom:12px;">
           已觀賞 <strong>${watched.length} 場</strong> · ${escapeHtml(currSummary)}
         </div>
-        <div style="display:flex; gap:8px; margin-bottom:14px;">
-          <button class="btn-outline" style="flex:1; padding:10px;" onclick="jumpToTicketWallYear(${year})">在票根牆查看 ${year} 年</button>
+        <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+          <button class="btn-outline" style="flex:1; padding:10px; min-width:130px;" onclick="jumpToTicketWallYear(${year})">在票根牆查看 ${year} 年</button>
+          <button class="btn-outline" style="flex:1; padding:10px; min-width:130px;" onclick="openRecapPreview(${year})">匯出年度回顧圖卡</button>
           <button class="btn-outline" style="padding:10px 14px;" onclick="openYearShows(${year}, '${yearListOrder === 'asc' ? 'desc' : 'asc'}')">${yearListOrder === 'asc' ? '由早到晚 ↓' : '由新到舊 ↑'}</button>
         </div>
         ${rowsHtml}
@@ -2217,6 +2226,215 @@
       switchTab('tickets', navBtn);
       renderTickets();
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+
+    // ==========================================
+    // 年度回顧圖卡（Canvas 繪製，pixelRatio 2 匯出 PNG）
+    // ==========================================
+    const RECAP_FONT = "'StageKorean','StageJapanese','Inter','Noto Sans TC','PingFang TC','Gowun Batang','Noto Sans JP',-apple-system,sans-serif";
+
+    function recapWatchedShows(year) {
+      return allShows
+        .filter(show => Number((show.show_date || '').slice(0, 4)) === year && getDaysDiffFromToday(show.show_date) < 0)
+        .sort((a, b) => a.show_date.localeCompare(b.show_date));
+    }
+
+    function openRecapPreview(year) {
+      recapYear = year;
+      document.getElementById('recapModalBody').innerHTML = `
+        <div class="modal-head">
+          <h3>🖼️ ${year} 年度回顧圖卡</h3>
+          <button class="icon-btn" onclick="closeModal('recapModal')">✕</button>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <button class="filter-chip ${recapRatio === '9:16' ? 'active' : ''}" onclick="setRecapRatio('9:16')">IG 限動 (9:16)</button>
+          <button class="filter-chip ${recapRatio === '4:5' ? 'active' : ''}" onclick="setRecapRatio('4:5')">貼文比例 (4:5)</button>
+          <button class="filter-chip ${recapShowMoney ? 'active' : ''}" onclick="toggleRecapMoney()">${recapShowMoney ? '顯示花費金額' : '隱藏金額'}</button>
+        </div>
+        <div style="text-align:center; background:var(--bg-soft); border-radius:14px; padding:12px;">
+          <canvas id="recapCanvas" style="max-width:100%; max-height:62vh; border-radius:10px; box-shadow:0 6px 24px rgba(44,38,33,0.25);"></canvas>
+          <div id="recapStatus" style="font-size:12.5px; color:var(--ink-muted); margin-top:8px;">繪製中…</div>
+        </div>
+        <button class="btn-primary" style="width:100%; padding:13px; margin-top:14px;" onclick="downloadRecapPng()">下載 PNG 圖卡</button>
+      `;
+      document.getElementById('recapModal').classList.remove('hidden');
+      drawRecapCard();
+    }
+
+    function setRecapRatio(ratio) { recapRatio = ratio; openRecapPreview(recapYear); }
+    function toggleRecapMoney() { recapShowMoney = !recapShowMoney; openRecapPreview(recapYear); }
+
+    function loadRecapImage(url) {
+      return new Promise(resolve => {
+        if (!url) return resolve(null);
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+    }
+
+    function wrapCanvasText(ctx, text, maxWidth, maxLines) {
+      const chars = [...String(text || '')];
+      const lines = [];
+      let line = '';
+      for (const ch of chars) {
+        if (ctx.measureText(line + ch).width > maxWidth && line) {
+          lines.push(line);
+          line = ch;
+          if (lines.length === maxLines) break;
+        } else line += ch;
+      }
+      if (lines.length < maxLines && line) lines.push(line);
+      if (lines.length === maxLines && chars.join('').length > lines.join('').length) {
+        lines[maxLines - 1] = lines[maxLines - 1].slice(0, -1) + '…';
+      }
+      return lines;
+    }
+
+    async function drawRecapCard() {
+      const year = recapYear;
+      const shows = recapWatchedShows(year);
+      const W = 1080, H = recapRatio === '9:16' ? 1920 : 1350, SCALE = 2;
+      const canvas = document.getElementById('recapCanvas');
+      if (!canvas) return;
+      canvas.width = W * SCALE;
+      canvas.height = H * SCALE;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(SCALE, SCALE);
+
+      // 深色劇場背景
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#241D18');
+      bg.addColorStop(0.55, '#2C2621');
+      bg.addColorStop(1, '#1B1613');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(182,131,56,0.55)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(28, 28, W - 56, H - 56);
+
+      // 頂部標題
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#C9A35C';
+      ctx.font = `700 34px ${RECAP_FONT}`;
+      ctx.fillText(`S T A G E L O G · ${year} R E C A P`, W / 2, 108);
+      ctx.fillStyle = '#F6F2EA';
+      ctx.font = `800 64px ${RECAP_FONT}`;
+      ctx.fillText(`${year} 年度觀演回顧`, W / 2, 186);
+
+      // 年度數據摘要
+      const catOrder = ['Musical', 'Concert', 'Play', 'Classical'];
+      const catMap = {};
+      const currMap = {};
+      shows.forEach(show => {
+        catMap[show.category] = (catMap[show.category] || 0) + 1;
+        const cur = show.currency || 'TWD';
+        currMap[cur] = (currMap[cur] || 0) + (Number(show.price) || 0);
+      });
+      const catText = catOrder.filter(c => catMap[c]).map(c => `${c} ${catMap[c]}`).join(' · ');
+      ctx.fillStyle = '#E8DFCE';
+      ctx.font = `700 40px ${RECAP_FONT}`;
+      ctx.fillText(`${shows.length} 場演出${catText ? `　${catText}` : ''}`, W / 2, 252);
+      let gridTop = 292;
+      if (recapShowMoney) {
+        const moneyText = Object.entries(currMap).map(([cur, sum]) => formatYearPrice(cur, sum)).join(' · ');
+        if (moneyText) {
+          ctx.fillStyle = '#B9AB93';
+          ctx.font = `500 34px ${RECAP_FONT}`;
+          ctx.fillText(moneyText, W / 2, 306);
+          gridTop = 346;
+        }
+      }
+
+      // 海報拼貼網格
+      const n = shows.length;
+      const cols = n <= 1 ? 1 : n === 2 ? 2 : n <= 6 ? 3 : n <= 12 ? 4 : 5;
+      const rows = Math.max(1, Math.ceil(n / cols));
+      const gap = 8, margin = 64;
+      const gridW = W - margin * 2;
+      const gridBottom = H - 108;
+      const cellW = (gridW - gap * (cols - 1)) / cols;
+      const cellH = (gridBottom - gridTop - gap * (rows - 1)) / rows;
+
+      const images = await Promise.all(shows.map(show => loadRecapImage(show.poster_url)));
+      if (recapYear !== year || !document.getElementById('recapCanvas')) return;
+
+      shows.forEach((show, i) => {
+        const x = margin + (i % cols) * (cellW + gap);
+        const y = gridTop + Math.floor(i / cols) * (cellH + gap);
+        const img = images[i];
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(x, y, cellW, cellH, 10);
+        ctx.clip();
+        if (img) {
+          const scale = Math.max(cellW / img.naturalWidth, cellH / img.naturalHeight);
+          const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
+          ctx.drawImage(img, x + (cellW - dw) / 2, y + (cellH - dh) / 2, dw, dh);
+        } else {
+          const g = ctx.createLinearGradient(x, y, x, y + cellH);
+          g.addColorStop(0, show.theme_color || '#3A322B');
+          g.addColorStop(1, '#1B1613');
+          ctx.fillStyle = g;
+          ctx.fillRect(x, y, cellW, cellH);
+          ctx.fillStyle = '#F6F2EA';
+          ctx.textAlign = 'center';
+          const titleSize = Math.max(20, Math.min(34, cellW / 7));
+          ctx.font = `700 ${titleSize}px ${RECAP_FONT}`;
+          const lines = wrapCanvasText(ctx, show.title, cellW - 24, 4);
+          const lineH = titleSize * 1.35;
+          const startY = y + cellH / 2 - (lines.length * lineH) / 2 + titleSize * 0.35;
+          lines.forEach((line, li) => ctx.fillText(line, x + cellW / 2, startY + li * lineH));
+          ctx.fillStyle = '#C9A35C';
+          ctx.font = `600 ${Math.max(16, titleSize * 0.62)}px ${RECAP_FONT}`;
+          ctx.fillText(`${(show.show_date || '').slice(5).replace('-', '/')} · ${categoryLabel(show.category)}`, x + cellW / 2, startY + lines.length * lineH + 8);
+        }
+        // 日期小標
+        const dateText = (show.show_date || '').slice(5).replace('-', '/');
+        ctx.font = `600 22px ${RECAP_FONT}`;
+        const tw = ctx.measureText(dateText).width + 20;
+        ctx.fillStyle = 'rgba(20,16,13,0.62)';
+        ctx.beginPath();
+        ctx.roundRect(x + cellW - tw - 8, y + cellH - 40, tw, 32, 8);
+        ctx.fill();
+        ctx.fillStyle = '#F6F2EA';
+        ctx.textAlign = 'center';
+        ctx.fillText(dateText, x + cellW - tw / 2 - 8, y + cellH - 17);
+        ctx.restore();
+      });
+
+      if (n === 0) {
+        ctx.fillStyle = '#B9AB93';
+        ctx.font = `500 36px ${RECAP_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.fillText('這一年尚無已觀賞的演出', W / 2, H / 2);
+      }
+
+      // 底部浮水印
+      ctx.fillStyle = 'rgba(185,171,147,0.85)';
+      ctx.font = `500 26px ${RECAP_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('Generated by StageLog', W / 2, H - 58);
+
+      const status = document.getElementById('recapStatus');
+      if (status) status.textContent = `${W * SCALE}×${H * SCALE} PNG · ${shows.length} 場已觀賞演出`;
+    }
+
+    function downloadRecapPng() {
+      const canvas = document.getElementById('recapCanvas');
+      if (!canvas) return;
+      try {
+        const a = document.createElement('a');
+        a.download = `StageLog_${recapYear}_Recap.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+        showToast('回顧圖卡下載中');
+      } catch (e) {
+        showToast('匯出失敗：有海報圖片跨域受限，請稍後再試');
+      }
     }
 
     function exportCSV() {
