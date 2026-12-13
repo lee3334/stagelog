@@ -789,7 +789,21 @@
     .venue-sub { font-size:11.5px; color:var(--ink-muted); margin-top:2px; }
     .stat-bar-wrap { height:6px; background:var(--bg-soft); border-radius:99px; margin-top:6px; overflow:hidden; }
     .stat-bar { height:100%; background:var(--accent-gold, #C19A3D); border-radius:99px; min-width:4px; }
-    .year-overview-row { cursor:pointer; }
+    .year-overview-row { cursor:pointer; border-radius:10px; padding-left:8px; padding-right:8px; transition:background 0.15s ease; }
+    .year-overview-row:hover { background:var(--bg-soft); }
+    .year-overview-hint { font-size:11.5px; color:var(--ink-muted); font-weight:500; }
+    .year-list-item { display:flex; gap:12px; align-items:center; background:var(--bg-card); border:1px solid var(--border-paper); border-radius:14px; padding:10px 12px; margin-bottom:9px; cursor:pointer; transition:transform 0.15s ease; }
+    .year-list-item:active { transform:scale(0.99); }
+    .year-list-thumb { width:46px; height:64px; border-radius:8px; object-fit:cover; flex-shrink:0; background:var(--bg-soft); }
+    .year-list-thumb-fallback { width:46px; height:64px; border-radius:8px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:22px; color:#fff; }
+    .year-list-main { flex:1; min-width:0; }
+    .year-list-title { font-size:14.5px; font-weight:700; line-height:1.35; }
+    .year-list-sub { font-size:12px; color:var(--ink-secondary); margin-top:1px; }
+    .year-list-meta { font-size:12px; color:var(--ink-muted); margin-top:3px; line-height:1.5; }
+    .year-list-side { text-align:right; flex-shrink:0; }
+    .year-list-date { font-size:13px; font-weight:700; }
+    .year-list-price { font-size:12.5px; color:var(--ink-secondary); margin-top:3px; white-space:nowrap; }
+    .cat-tag { display:inline-block; font-size:11px; font-weight:700; background:var(--accent-gold-bg); border:1px solid var(--accent-gold-border); color:#8A5E1B; border-radius:999px; padding:1px 8px; margin-left:6px; vertical-align:1px; }
 
     /* 底部導覽列 */
     .bottom-nav {
@@ -1130,6 +1144,8 @@
         <button class="seg-btn" data-status="watched" onclick="setStatusFilter('watched', this)">已觀賞 (<span id="cnt-watched">0</span>)</button>
       </div>
 
+      <div class="chip-row" id="ticketYearChips"></div>
+
       <div class="chip-row" id="ticketCatChips">
         <button class="filter-chip active" data-cat="全部" onclick="setTicketCat('全部', this)">全部</button>
         <button class="filter-chip" data-cat="Musical" onclick="setTicketCat('Musical', this)">音樂劇</button>
@@ -1350,6 +1366,11 @@
     </div>
   </div>
 
+  <!-- 年度觀演清單 Modal -->
+  <div id="yearModal" class="modal-backdrop hidden" onclick="closeModalOnBackdrop(event, 'yearModal')">
+    <div class="modal-sheet" id="yearModalBody"></div>
+  </div>
+
   <!-- 演員歷史彈窗 Modal -->
   <div id="artistModal" class="modal-backdrop hidden" onclick="closeModalOnBackdrop(event, 'artistModal')">
     <div class="modal-sheet" id="artistModalBody"></div>
@@ -1384,6 +1405,8 @@
     let allShows = [];
     let statusFilter = 'all';
     let ticketCatFilter = '全部';
+    let ticketYearFilter = 'all';
+    let yearListOrder = 'asc';
     let calCatFilter = '全部';
     let calYear = new Date().getFullYear();
     let calMonth = new Date().getMonth(); // 0-11
@@ -1571,7 +1594,28 @@
       renderTickets();
     }
 
+    function setTicketYear(year, btn) {
+      ticketYearFilter = year;
+      document.querySelectorAll('#ticketYearChips .filter-chip').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderTickets();
+    }
+
+    function renderTicketYearChips() {
+      const counts = new Map();
+      allShows.forEach(show => {
+        const y = Number((show.show_date || '').slice(0, 4));
+        if (y) counts.set(y, (counts.get(y) || 0) + 1);
+      });
+      const years = [...counts.keys()].sort((a, b) => b - a);
+      if (ticketYearFilter !== 'all' && !counts.has(ticketYearFilter)) ticketYearFilter = 'all';
+      const chips = [`<button class="filter-chip ${ticketYearFilter === 'all' ? 'active' : ''}" onclick="setTicketYear('all', this)">全部 (${allShows.length})</button>`]
+        .concat(years.map(y => `<button class="filter-chip ${ticketYearFilter === y ? 'active' : ''}" onclick="setTicketYear(${y}, this)">${y} (${counts.get(y)})</button>`));
+      document.getElementById('ticketYearChips').innerHTML = chips.join('');
+    }
+
     function renderTickets() {
+      renderTicketYearChips();
       const q = (document.getElementById('ticketSearch').value || '').trim().toLowerCase();
 
       const upcomingCount = allShows.filter(s => getDaysDiffFromToday(s.show_date) >= 0).length;
@@ -1585,6 +1629,7 @@
         if (statusFilter === 'upcoming' && diff < 0) return false;
         if (statusFilter === 'watched' && diff >= 0) return false;
         if (ticketCatFilter !== '全部' && show.category !== ticketCatFilter) return false;
+        if (ticketYearFilter !== 'all' && Number((show.show_date || '').slice(0, 4)) !== ticketYearFilter) return false;
 
         if (q) {
           const castText = (show.cast_members || []).map(c => `${c.role || ''} ${c.name || ''}`).join(' ');
@@ -2024,8 +2069,8 @@
       const yearOverviewRows = years.map(y => {
         const summary = summarizeShows(allShows.filter(show => showYear(show) === y));
         return `
-          <div class="stat-row year-overview-row" onclick="setStatsYear(${y})">
-            <span>${y} 年${y === statsYear ? '（目前查看）' : ''}</span>
+          <div class="stat-row year-overview-row" title="點擊查看演出清單" onclick="openYearShows(${y})">
+            <span>${y} 年${y === statsYear ? '（目前查看）' : ''}<br/><span class="year-overview-hint">點擊查看演出清單 ›</span></span>
             <strong>${summary.total} 場 · 約 NT$ ${Math.round(summary.approxTwd).toLocaleString()}</strong>
           </div>`;
       }).join('');
@@ -2074,6 +2119,7 @@
             </div>
           </div>
           ${currencyRowsHtml(yearSummary)}
+          <button class="btn-outline" style="width:100%; padding:11px; margin-top:12px;" onclick="openYearShows(${statsYear})">🎟️ 查看 ${statsYear} 年度觀演清單</button>
           <h3 style="margin-top:16px;">🎭 ${statsYear} 年演出種類</h3>
           ${yearCatRows}
           <h3 style="margin-top:16px;">🏛️ ${statsYear} 年場館次數</h3>
@@ -2087,7 +2133,7 @@
         </div>
 
         <div class="stat-section">
-          <h3>🗂️ 年度總覽（點任一年查看明細）</h3>
+          <h3>🗂️ 年度總覽（點任一年查看觀演清單）</h3>
           ${yearOverviewRows || '<div class="stat-row"><span style="color:var(--ink-muted);">尚無紀錄</span></div>'}
         </div>
 
@@ -2098,6 +2144,79 @@
 
         <button class="btn-outline" style="width:100%; padding:12px;" onclick="exportCSV()">📥 匯出全部觀劇紀錄（CSV / Excel 備份）</button>
       `;
+    }
+
+
+    const CURRENCY_SYMBOLS = { TWD: '$', CAD: '$', USD: '$', KRW: '₩', JPY: '¥' };
+    function formatYearPrice(currency, price) {
+      const num = Number(price) || 0;
+      const cur = currency || 'TWD';
+      if (num === 0) return `${cur} —`;
+      const symbol = CURRENCY_SYMBOLS[cur] || '';
+      const numText = Number.isInteger(num) ? num.toLocaleString() : num.toLocaleString(undefined, { maximumFractionDigits: 2 });
+      return `${cur} ${symbol}${numText}`;
+    }
+
+    const CATEGORY_ICONS = { Musical: '🎭', Play: '🎬', Concert: '🎤', Classical: '🎻' };
+
+    function openYearShows(year, order) {
+      if (order) yearListOrder = order;
+      const watched = allShows
+        .filter(show => Number((show.show_date || '').slice(0, 4)) === year && getDaysDiffFromToday(show.show_date) < 0)
+        .sort((a, b) => yearListOrder === 'asc'
+          ? a.show_date.localeCompare(b.show_date)
+          : b.show_date.localeCompare(a.show_date));
+      const currMap = {};
+      watched.forEach(show => {
+        const cur = show.currency || 'TWD';
+        currMap[cur] = (currMap[cur] || 0) + (Number(show.price) || 0);
+      });
+      const currSummary = Object.entries(currMap)
+        .map(([cur, sum]) => formatYearPrice(cur, sum)).join(' · ') || '—';
+
+      const rowsHtml = watched.length > 0 ? watched.map(show => {
+        const thumb = show.poster_url
+          ? `<img class="year-list-thumb" src="${escapeHtml(show.poster_url)}" alt="" loading="lazy" />`
+          : `<div class="year-list-thumb-fallback" style="background:${escapeHtml(show.theme_color || '#2C2621')}">${CATEGORY_ICONS[show.category] || '🎟️'}</div>`;
+        return `
+          <div class="year-list-item" onclick="closeModal('yearModal'); openShowDetail('${show.id}')">
+            ${thumb}
+            <div class="year-list-main">
+              <div class="year-list-title">${escapeHtml(show.title)}<span class="cat-tag">${escapeHtml(categoryLabel(show.category))}</span></div>
+              ${show.subtitle ? `<div class="year-list-sub">${escapeHtml(show.subtitle)}</div>` : ''}
+              <div class="year-list-meta">${escapeHtml(show.venue || '未填寫場館')}${show.seat ? `<br/>${escapeHtml(show.seat)}` : ''}</div>
+            </div>
+            <div class="year-list-side">
+              <div class="year-list-date">${escapeHtml((show.show_date || '').slice(5).replace('-', '/'))}</div>
+              <div class="year-list-price">${escapeHtml(formatYearPrice(show.currency, show.price))}</div>
+            </div>
+          </div>`;
+      }).join('') : `<div class="empty-state">${year} 年尚無已觀賞的演出紀錄</div>`;
+
+      document.getElementById('yearModalBody').innerHTML = `
+        <div class="modal-head">
+          <h3>🎟️ ${year} 年度觀演清單</h3>
+          <button class="icon-btn" onclick="closeModal('yearModal')">✕</button>
+        </div>
+        <div style="font-size:13px; color:var(--ink-secondary); margin-bottom:12px;">
+          已觀賞 <strong>${watched.length} 場</strong> · ${escapeHtml(currSummary)}
+        </div>
+        <div style="display:flex; gap:8px; margin-bottom:14px;">
+          <button class="btn-outline" style="flex:1; padding:10px;" onclick="jumpToTicketWallYear(${year})">在票根牆查看 ${year} 年</button>
+          <button class="btn-outline" style="padding:10px 14px;" onclick="openYearShows(${year}, '${yearListOrder === 'asc' ? 'desc' : 'asc'}')">${yearListOrder === 'asc' ? '由早到晚 ↓' : '由新到舊 ↑'}</button>
+        </div>
+        ${rowsHtml}
+      `;
+      document.getElementById('yearModal').classList.remove('hidden');
+    }
+
+    function jumpToTicketWallYear(year) {
+      closeModal('yearModal');
+      ticketYearFilter = year;
+      const navBtn = document.querySelector('.nav-item[data-tab="tickets"]');
+      switchTab('tickets', navBtn);
+      renderTickets();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function exportCSV() {
