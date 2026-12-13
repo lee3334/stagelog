@@ -1127,7 +1127,8 @@
         <button class="filter-chip active" data-cat="全部" onclick="setTicketCat('全部', this)">全部</button>
         <button class="filter-chip" data-cat="Musical" onclick="setTicketCat('Musical', this)">音樂劇</button>
         <button class="filter-chip" data-cat="Play" onclick="setTicketCat('Play', this)">舞台劇</button>
-        <button class="filter-chip" data-cat="Concert" onclick="setTicketCat('Concert', this)">音樂會 / 演唱會</button>
+        <button class="filter-chip" data-cat="Concert" onclick="setTicketCat('Concert', this)">演唱會</button>
+        <button class="filter-chip" data-cat="Classical" onclick="setTicketCat('Classical', this)">音樂會</button>
       </div>
 
       <div id="ticketList" class="ticket-list"></div>
@@ -1150,7 +1151,8 @@
         <button class="filter-chip active" data-cat="全部" onclick="setCalCat('全部', this)">全部</button>
         <button class="filter-chip" data-cat="Musical" onclick="setCalCat('Musical', this)">音樂劇</button>
         <button class="filter-chip" data-cat="Play" onclick="setCalCat('Play', this)">舞台劇</button>
-        <button class="filter-chip" data-cat="Concert" onclick="setCalCat('Concert', this)">音樂會 / 演唱會</button>
+        <button class="filter-chip" data-cat="Concert" onclick="setCalCat('Concert', this)">演唱會</button>
+        <button class="filter-chip" data-cat="Classical" onclick="setCalCat('Classical', this)">音樂會</button>
       </div>
 
       <div class="cal-grid-wrap">
@@ -1244,7 +1246,8 @@
             <select id="categoryInput" class="form-select" onchange="updateCastPlaceholders()">
               <option value="Musical">音樂劇 (Musical)</option>
               <option value="Play">舞台劇 (Play)</option>
-              <option value="Concert">音樂會 / 演唱會 (Concert)</option>
+              <option value="Concert">演唱會 (Concert)</option>
+              <option value="Classical">音樂會 (Classical)</option>
             </select>
           </div>
           <div class="form-group">
@@ -1390,8 +1393,8 @@
       CAD: 23.2
     };
 
-    const CATEGORY_LABELS = { Play: '舞台劇', Musical: '音樂劇', Concert: '音樂會 / 演唱會' };
-    const LEGACY_CATEGORY_MAP = { '舞台劇': 'Play', '音樂劇': 'Musical', '演唱會': 'Concert', '音樂會': 'Concert' };
+    const CATEGORY_LABELS = { Play: '舞台劇', Musical: '音樂劇', Concert: '演唱會', Classical: '音樂會' };
+    const LEGACY_CATEGORY_MAP = { '舞台劇': 'Play', '音樂劇': 'Musical', '演唱會': 'Concert', '音樂會': 'Classical' };
     function categoryLabel(cat) { return CATEGORY_LABELS[cat] || cat || ''; }
     function normalizeShow(show) {
       const rawCast = Array.isArray(show.cast_members) && show.cast_members.length > 0 ? show.cast_members
@@ -1854,7 +1857,7 @@
     function summarizeShows(list) {
       const currMap = {};
       const venueMap = new Map();
-      const catMap = { Musical: 0, Play: 0, Concert: 0 };
+      const catMap = { Musical: 0, Play: 0, Concert: 0, Classical: 0 };
       let approxTwd = 0, paidCount = 0, freeCount = 0;
       list.forEach(show => {
         const amt = Number(show.price) || 0;
@@ -2169,7 +2172,8 @@
 
     function getCastPlaceholders() {
       const cat = document.getElementById('categoryInput').value;
-      if (cat === 'Concert') return { role: '身分 / 編制（如：主唱 / 指揮 / 鋼琴）', name: '歌手 / 樂團 / 演奏家名稱' };
+      if (cat === 'Concert') return { role: '身分（如：主唱 / 嘉賓）', name: '歌手 / 團體名稱' };
+      if (cat === 'Classical') return { role: '編制（如：指揮 / 鋼琴 / 樂團）', name: '樂團 / 演奏家名稱' };
       return { role: '角色名稱（如：Oliver）', name: '演員姓名（如：신성민）' };
     }
 

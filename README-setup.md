@@ -13,11 +13,12 @@
 
 - `supabase/001_shows_recommended.sql` — initial `shows` table, RLS, public `posters` bucket
 - `supabase/002_owner_email_lock.sql` — write policies restricted to the confirmed owner email (placeholder in repo)
-- `supabase/003_shows_v2.sql` — adds `subtitle`, `status` (`watched`/`upcoming`), `platform`, `notes`, `cast_members` (`[{"role","name"}]`), English categories (`Play`/`Musical`/`Concert`), and a GIN index on `cast_members` for artist-history lookups
+- `supabase/003_shows_v2.sql` — adds `subtitle`, `status` (`watched`/`upcoming`), `platform`, `notes`, `cast_members` (`[{"role","name"}]`), English categories (`Play`/`Musical`/`Concert`/`Classical`), and a GIN index on `cast_members` for artist-history lookups
 - `supabase/004_drop_legacy_show_columns.sql` — drops legacy `ticketing`/`memo`/`cast_list` after the v2 frontend is live
+- `supabase/005_split_concert_categories.sql` — splits `Concert` （演唱會） from `Classical` （音樂會）
 - Extra columns kept: `user_id` (RLS ownership), `theme_color` (ticket/poster theming), `created_at`, `updated_at`
 
-On 2026-12-13 the 9 erroneous test records were deleted (local backup kept outside the repo) and replaced with Lee's corrected 18 records for 2026 (Play 1, Musical 6, Concert 11; watched 17, upcoming 1). The old in-page 9-show seed was removed from the frontend.
+On 2026-12-13 the 9 erroneous test records were deleted (local backup kept outside the repo) and replaced with Lee's corrected 18 records for 2026. On 2026-12-13 Lee's 14 records for 2025 were inserted as well (32 total), and 音樂會 rows were reclassified from `Concert` to `Classical` (2025: Classical 1; 2026: Classical 6). The old in-page 9-show seed was removed from the frontend.
 
 ## Auth
 
