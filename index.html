@@ -6,6 +6,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="StageLog" />
+  <meta name="theme-color" content="#2C2621" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <title>StageLog 觀劇手帳</title>
 
   <!-- Google Fonts：中文黑體 + 英文 Sans-serif + 韓文手寫明體後備 + 日文無襯線後備 -->
@@ -2498,6 +2503,13 @@
 
     function closeModal(id) {
       document.getElementById(id).classList.add('hidden');
+    }
+
+    // PWA：註冊 service worker，讓加入主畫面後更像 App（離線也能開殼）
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW 註冊失敗', err));
+      });
     }
 
     function closeModalOnBackdrop(e, id) {
