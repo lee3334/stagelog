@@ -1,24 +1,32 @@
 # Stagelog website setup
 
-- GitHub account: lee3334 (connected; repository not chosen yet)
+- GitHub repository: https://github.com/lee3334/stagelog (public)
 - Supabase project: Stagelog
 - Supabase project ref: zmiuermgyjqzyuplszmo
 - Supabase URL: https://zmiuermgyjqzyuplszmo.supabase.co
 - Region: ap-northeast-1
 - Access model chosen 2026-12-13: public read, signed-in owner can edit
-- SQL applied 2026-12-13: supabase/001_shows_recommended.sql
-- Verified: shows table exists with RLS enabled, public SELECT works through the Data API, anonymous INSERT is rejected, posters bucket is public with owner-only write policies
-- Auth state at setup: 0 users, email sign-up enabled, site URL still http://localhost:3000
-- Hosting: not chosen yet (Vercel recommended)
-- Frontend code: waiting for user to provide
+- Hosting: GitHub Pages from main branch root, https://lee3334.github.io/stagelog/
+- Frontend: single-file `index.html`
 
-## Owner restriction
+## Database
 
-Applied 2026-12-13 from supabase/002_owner_email_lock.sql. Write policies for shows and posters require Lee's confirmed owner email and matching user id. The rendered email is intentionally not stored in this repository-ready file.
+- `supabase/001_shows_recommended.sql` — initial `shows` table, RLS, public `posters` bucket
+- `supabase/002_owner_email_lock.sql` — write policies restricted to the confirmed owner email (placeholder in repo)
+- `supabase/003_shows_v2.sql` — adds `subtitle`, `status` (`watched`/`upcoming`), `platform`, `notes`, `cast_members` (`[{"role","name"}]`), English categories (`Play`/`Musical`/`Concert`), and a GIN index on `cast_members` for artist-history lookups
+- `supabase/004_drop_legacy_show_columns.sql` — drops legacy `ticketing`/`memo`/`cast_list` after the v2 frontend is live
+- Extra columns kept: `user_id` (RLS ownership), `theme_color` (ticket/poster theming), `created_at`, `updated_at`
 
-## Next steps
-1. Lee registers with the owner email and confirms it. Consider disabling public sign-ups afterward.
-2. Create or select the GitHub repository and add frontend code.
-3. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in the hosting provider. Never expose secret or service-role keys in frontend code.
-4. Deploy, then configure Supabase Auth site URL and redirect URLs for the production domain.
-5. Test public browsing, owner login, create/edit/delete, and poster upload under `<user-id>/<filename>`.
+On 2026-12-13 the 9 erroneous test records were deleted (local backup kept outside the repo) and replaced with Lee's corrected 18 records for 2026 (Play 1, Musical 6, Concert 11; watched 17, upcoming 1). The old in-page 9-show seed was removed from the frontend.
+
+## Auth
+
+- Auth Site URL: https://lee3334.github.io/stagelog/
+- Redirect URL: https://lee3334.github.io/stagelog/**
+- Owner account is registered and email-confirmed. The owner email is intentionally not stored in this repository.
+- Consider disabling public sign-ups in Supabase Auth settings.
+
+## Remaining checks
+
+1. Test owner create/edit/delete and poster upload under `<user-id>/<filename>` on the live site.
+2. Revoke the unused replacement Supabase access token if it was created.

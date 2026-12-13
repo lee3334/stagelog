@@ -474,6 +474,7 @@
       gap: 8px;
     }
 
+    .ticket-subtitle { font-size:12px; color:var(--ink-muted); margin-top:2px; }
     .ticketing-tag {
       display: inline-flex;
       align-items: center;
@@ -1110,10 +1111,9 @@
 
       <div class="chip-row" id="ticketCatChips">
         <button class="filter-chip active" data-cat="全部" onclick="setTicketCat('全部', this)">全部</button>
-        <button class="filter-chip" data-cat="音樂劇" onclick="setTicketCat('音樂劇', this)">音樂劇</button>
-        <button class="filter-chip" data-cat="舞台劇" onclick="setTicketCat('舞台劇', this)">舞台劇</button>
-        <button class="filter-chip" data-cat="演唱會" onclick="setTicketCat('演唱會', this)">演唱會</button>
-        <button class="filter-chip" data-cat="音樂會" onclick="setTicketCat('音樂會', this)">音樂會</button>
+        <button class="filter-chip" data-cat="Musical" onclick="setTicketCat('Musical', this)">音樂劇</button>
+        <button class="filter-chip" data-cat="Play" onclick="setTicketCat('Play', this)">舞台劇</button>
+        <button class="filter-chip" data-cat="Concert" onclick="setTicketCat('Concert', this)">音樂會 / 演唱會</button>
       </div>
 
       <div id="ticketList" class="ticket-list"></div>
@@ -1134,10 +1134,9 @@
 
       <div class="chip-row" id="calCatChips">
         <button class="filter-chip active" data-cat="全部" onclick="setCalCat('全部', this)">全部</button>
-        <button class="filter-chip" data-cat="音樂劇" onclick="setCalCat('音樂劇', this)">音樂劇</button>
-        <button class="filter-chip" data-cat="舞台劇" onclick="setCalCat('舞台劇', this)">舞台劇</button>
-        <button class="filter-chip" data-cat="演唱會" onclick="setCalCat('演唱會', this)">演唱會</button>
-        <button class="filter-chip" data-cat="音樂會" onclick="setCalCat('音樂會', this)">音樂會</button>
+        <button class="filter-chip" data-cat="Musical" onclick="setCalCat('Musical', this)">音樂劇</button>
+        <button class="filter-chip" data-cat="Play" onclick="setCalCat('Play', this)">舞台劇</button>
+        <button class="filter-chip" data-cat="Concert" onclick="setCalCat('Concert', this)">音樂會 / 演唱會</button>
       </div>
 
       <div class="cal-grid-wrap">
@@ -1220,10 +1219,9 @@
           <div class="form-group">
             <label class="form-label">演出種類 *</label>
             <select id="categoryInput" class="form-select" onchange="updateCastPlaceholders()">
-              <option value="音樂劇">音樂劇</option>
-              <option value="舞台劇">舞台劇</option>
-              <option value="演唱會">演唱會</option>
-              <option value="音樂會">音樂會</option>
+              <option value="Musical">音樂劇 (Musical)</option>
+              <option value="Play">舞台劇 (Play)</option>
+              <option value="Concert">音樂會 / 演唱會 (Concert)</option>
             </select>
           </div>
           <div class="form-group">
@@ -1235,6 +1233,11 @@
         <div class="form-group">
           <label class="form-label">演出名稱 *</label>
           <input id="titleInput" type="text" class="form-input" placeholder="例如：Maybe Happy Ending" required />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">副標題 / 原文或中文對照名稱（選填）</label>
+          <input id="subtitleInput" type="text" class="form-input" placeholder="例如：어쩌면 해피엔딩／《也許美好結局》" />
         </div>
 
         <div class="form-row-2">
@@ -1270,15 +1273,16 @@
 
         <div class="form-row-2">
           <div class="form-group">
-            <label class="form-label">售票系統</label>
-            <select id="ticketingInput" class="form-select">
+            <label class="form-label">售票平台</label>
+            <select id="platformInput" class="form-select">
               <option value="">未指定</option>
               <option value="OPENTIX">OPENTIX</option>
               <option value="寬宏售票">寬宏售票</option>
-              <option value="UDN售票網">UDN售票網</option>
+              <option value="udn售票網">udn售票網</option>
+              <option value="MNA 售票網">MNA 售票網</option>
+              <option value="Ticket Plus 遠大售票">Ticket Plus 遠大售票</option>
               <option value="tixCraft 拓元">tixCraft 拓元</option>
               <option value="KKTIX">KKTIX</option>
-              <option value="MNA 牛耳藝術">MNA 牛耳藝術</option>
               <option value="年代售票">年代售票</option>
               <option value="Klook">Klook</option>
               <option value="NOL / Interpark">NOL / Interpark</option>
@@ -1303,8 +1307,8 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label">觀劇心得 / 備忘</label>
-          <textarea id="memoInput" rows="3" class="form-textarea" placeholder="記錄當場亮點、謝幕氛圍或座位體感..."></textarea>
+          <label class="form-label">備註 / 觀劇心得</label>
+          <textarea id="notesInput" rows="3" class="form-textarea" placeholder="記錄當場亮點、謝幕氛圍或座位體感..."></textarea>
         </div>
 
         <button id="saveShowBtn" type="submit" class="btn-primary" style="width:100%; justify-content:center; padding:12px; font-size:15px;">儲存票根紀錄</button>
@@ -1340,185 +1344,7 @@
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     // ==========================================
-    // 2. 初始 9 場 2026 觀劇資料（首次登入自動寫入雲端）
-    // ==========================================
-    const INITIAL_SHOWS = [
-      {
-        title: 'Harry Potter and the Cursed Child',
-        category: '舞台劇',
-        show_date: '2026-01-24',
-        show_time: '12:15',
-        venue: 'TBS赤坂ACTシアター',
-        seat: '2樓 C排 6號',
-        price: 0,
-        currency: 'JPY',
-        ticketing: 'Klook',
-        ticket_url: '',
-        poster_url: '',
-        theme_color: '#2B3A4A',
-        memo: '東京赤坂場',
-        cast_list: [
-          { role: 'Scorpius Malfoy', actor: 'Scorpius Malfoy' },
-          { role: 'Draco Malfoy', actor: 'Draco Malfoy' }
-        ]
-      },
-      {
-        title: 'Lady Gaga: The MAYHEM Ball',
-        category: '演唱會',
-        show_date: '2026-01-25',
-        show_time: '18:00',
-        venue: '東京巨蛋',
-        seat: '2樓 12排 383號',
-        price: 0,
-        currency: 'JPY',
-        ticketing: '',
-        ticket_url: '',
-        poster_url: '',
-        theme_color: '#262223',
-        memo: '',
-        cast_list: [
-          { role: '歌手', actor: 'Lady Gaga' }
-        ]
-      },
-      {
-        title: 'Broadway Hits Live',
-        category: '音樂會',
-        show_date: '2026-04-19',
-        show_time: '13:00',
-        venue: '臺北流行音樂中心',
-        seat: '3樓 3A區 1排 9號',
-        price: 0,
-        currency: 'TWD',
-        ticketing: '',
-        ticket_url: '',
-        poster_url: '',
-        theme_color: '#6B3E2E',
-        memo: '',
-        cast_list: [
-          { role: '歌手', actor: 'Keala Settle' },
-          { role: '歌手', actor: 'Susan Egan' }
-        ]
-      },
-      {
-        title: '歌劇魅影 The Phantom of the Opera',
-        category: '音樂劇',
-        show_date: '2026-05-30',
-        show_time: '14:30',
-        venue: '臺中國家歌劇院大劇院',
-        seat: '4樓 G41區 1排 1號',
-        price: 0,
-        currency: 'TWD',
-        ticketing: '',
-        ticket_url: '',
-        poster_url: '',
-        theme_color: '#3B2326',
-        memo: '',
-        cast_list: [
-          { role: 'The Phantom', actor: 'Harry Mills' },
-          { role: 'Christine Daaé', actor: 'Caitlin Finnie' },
-          { role: 'Raoul', actor: 'Stanley Allyn Owen' }
-        ]
-      },
-      {
-        title: '萬世巨星 Jesus Christ Superstar',
-        category: '音樂劇',
-        show_date: '2026-06-20',
-        show_time: '14:30',
-        venue: '國家戲劇院',
-        seat: '2樓 2C排 14號',
-        price: 0,
-        currency: 'TWD',
-        ticketing: '寬宏售票',
-        ticket_url: '',
-        poster_url: '',
-        theme_color: '#5C3A21',
-        memo: '',
-        cast_list: [
-          { role: 'Jesus', actor: 'Luke Street' },
-          { role: 'Judas', actor: 'Javon King' },
-          { role: 'Mary Magdalene', actor: 'Hannah Richardson' }
-        ]
-      },
-      {
-        title: 'Final Fantasy 世界巡迴 水晶迴響 音樂會',
-        category: '音樂會',
-        show_date: '2026-06-28',
-        show_time: '13:30',
-        venue: '國家音樂廳',
-        seat: '2樓 1排 1號',
-        price: 0,
-        currency: 'TWD',
-        ticketing: 'MNA 牛耳藝術',
-        ticket_url: '',
-        poster_url: '',
-        theme_color: '#3A4A5A',
-        memo: '',
-        cast_list: [
-          { role: '鋼琴獨奏', actor: '鋼琴獨奏家' }
-        ]
-      },
-      {
-        title: '魔女宅急便 音樂劇',
-        category: '音樂劇',
-        show_date: '2026-07-18',
-        show_time: '14:30',
-        venue: '國家戲劇院',
-        seat: '2樓 5排 6號',
-        price: 0,
-        currency: 'TWD',
-        ticketing: 'MNA 牛耳藝術',
-        ticket_url: '',
-        poster_url: '',
-        theme_color: '#9E2A2B',
-        memo: '',
-        cast_list: []
-      },
-      {
-        title: 'Maybe Happy Ending',
-        category: '音樂劇',
-        show_date: '2026-08-08',
-        show_time: '14:30',
-        venue: '新北市藝文中心',
-        seat: '1樓 6排 30號',
-        price: 0,
-        currency: 'TWD',
-        ticketing: 'OPENTIX',
-        ticket_url: '',
-        poster_url: '',
-        theme_color: '#1E2D4A',
-        memo: '',
-        cast_list: [
-          { role: 'Claire', actor: '방민아' },
-          { role: 'Oliver', actor: '신성민' },
-          { role: 'James', actor: '이시안' }
-        ]
-      },
-      {
-        title: '勸世三姊妹',
-        category: '音樂劇',
-        show_date: '2026-08-13',
-        show_time: '19:30',
-        venue: '國家戲劇院',
-        seat: '2樓 1B排 1號',
-        price: 0,
-        currency: 'TWD',
-        ticketing: 'OPENTIX',
-        ticket_url: '',
-        poster_url: '',
-        theme_color: '#2F2A28',
-        memo: '',
-        cast_list: [
-          { role: '宋國珍', actor: '張芳瑜' },
-          { role: '宋國美', actor: '湯學佳' },
-          { role: '宋國豪', actor: '宮能安' },
-          { role: '大伯公', actor: '呂承祐' },
-          { role: '張大德', actor: '王為' }
-        ]
-      }
-    ];
-
-    // ==========================================
-    // 3. 全域狀態
+    // 2. 全域狀態
     // ==========================================
     let currentUser = null;
     let allShows = [];
@@ -1539,6 +1365,26 @@
       CAD: 23.2
     };
 
+    const CATEGORY_LABELS = { Play: '舞台劇', Musical: '音樂劇', Concert: '音樂會 / 演唱會' };
+    const LEGACY_CATEGORY_MAP = { '舞台劇': 'Play', '音樂劇': 'Musical', '演唱會': 'Concert', '音樂會': 'Concert' };
+    function categoryLabel(cat) { return CATEGORY_LABELS[cat] || cat || ''; }
+    function normalizeShow(show) {
+      const rawCast = Array.isArray(show.cast_members) && show.cast_members.length > 0 ? show.cast_members
+        : (Array.isArray(show.cast_list) ? show.cast_list : []);
+      return {
+        ...show,
+        subtitle: show.subtitle || '',
+        category: LEGACY_CATEGORY_MAP[show.category] || show.category || 'Musical',
+        status: ['watched', 'upcoming'].includes(show.status) ? show.status
+          : (getDaysDiffFromToday(show.show_date) >= 0 ? 'upcoming' : 'watched'),
+        platform: show.platform ?? show.ticketing ?? '',
+        ticket_url: show.ticket_url || '',
+        poster_url: show.poster_url || '',
+        notes: show.notes ?? show.memo ?? '',
+        cast_members: rawCast.map(c => ({ role: c.role || '', name: c.name || c.actor || '' }))
+      };
+    }
+
     // ==========================================
     // 4. 初始化與登入狀態監聽
     // ==========================================
@@ -1546,12 +1392,12 @@
       const { data: { session } } = await sb.auth.getSession();
       currentUser = session?.user || null;
       updateAuthUI();
-      await loadShows(true);
+      await loadShows();
 
       sb.auth.onAuthStateChange(async (_event, session) => {
         currentUser = session?.user || null;
         updateAuthUI();
-        await loadShows(true);
+        await loadShows();
       });
     });
 
@@ -1566,7 +1412,7 @@
       }
     }
 
-    async function loadShows(autoSeedIfEmpty = false) {
+    async function loadShows() {
       const { data, error } = await sb
         .from('shows')
         .select('*')
@@ -1578,17 +1424,7 @@
         return;
       }
 
-      allShows = data || [];
-
-      // 若已登入且資料庫完全是空的，自動寫入初始 9 場紀錄
-      if (autoSeedIfEmpty && currentUser && allShows.length === 0) {
-        const seedFlag = `stagelog_seeded_${currentUser.id}`;
-        if (!localStorage.getItem(seedFlag)) {
-          localStorage.setItem(seedFlag, '1');
-          await seedInitialShows();
-          return;
-        }
-      }
+      allShows = (data || []).map(normalizeShow);
 
       // 若日曆目前月份沒有劇，自動跳到最近有劇的月份方便瀏覽
       if (allShows.length > 0 && !allShows.some(s => {
@@ -1601,24 +1437,6 @@
       }
 
       refreshAllViews();
-    }
-
-    async function seedInitialShows() {
-      if (!currentUser) return;
-      showToast('正在為你匯入 2026 初始 9 場觀劇紀錄...');
-      const rows = INITIAL_SHOWS.map(item => ({
-        ...item,
-        user_id: currentUser.id
-      }));
-
-      const { error } = await sb.from('shows').insert(rows);
-      if (error) {
-        console.error('匯入失敗:', error);
-        showToast('匯入失敗（請確認信箱已完成驗證）：' + error.message);
-      } else {
-        showToast('✨ 已成功匯入 9 場觀劇紀錄！');
-        await loadShows(false);
-      }
     }
 
     function refreshAllViews() {
@@ -1726,8 +1544,8 @@
         if (ticketCatFilter !== '全部' && show.category !== ticketCatFilter) return false;
 
         if (q) {
-          const castText = (show.cast_list || []).map(c => `${c.role || ''} ${c.actor || ''}`).join(' ');
-          const haystack = `${show.title} ${show.venue} ${show.seat} ${show.ticketing} ${show.category} ${castText}`.toLowerCase();
+          const castText = (show.cast_members || []).map(c => `${c.role || ''} ${c.name || ''}`).join(' ');
+          const haystack = `${show.title} ${show.subtitle || ''} ${show.venue} ${show.seat} ${show.platform || ''} ${show.category} ${categoryLabel(show.category)} ${show.notes || ''} ${castText}`.toLowerCase();
           if (!haystack.includes(q)) return false;
         }
         return true;
@@ -1736,7 +1554,7 @@
       const listEl = document.getElementById('ticketList');
       if (filtered.length === 0) {
         if (!currentUser && allShows.length === 0) {
-          listEl.innerHTML = `<div class="empty-state">尚未登入帳號。<br/>請點擊上方「未登入 · 點此登入」登入管理員帳號，系統會自動匯入你的 9 場觀劇紀錄！</div>`;
+          listEl.innerHTML = `<div class="empty-state">尚未登入帳號。<br/>請點擊上方「未登入 · 點此登入」登入管理員帳號，登入後即可新增你的觀演紀錄！</div>`;
         } else {
           listEl.innerHTML = `<div class="empty-state">找不到符合條件的票根紀錄</div>`;
         }
@@ -1749,24 +1567,24 @@
           ? `<span class="dday-badge">D-${diff}</span>`
           : (diff === 0 ? `<span class="dday-badge">TODAY</span>` : '');
 
-        const castList = Array.isArray(show.cast_list) ? show.cast_list : [];
+        const castList = Array.isArray(show.cast_members) ? show.cast_members : [];
         const castSummary = castList.length > 0
-          ? castList.map(c => c.role && c.role !== c.actor ? `${c.role} · ${c.actor}` : c.actor).join(' / ')
+          ? castList.map(c => c.role && c.role !== c.name ? `${c.role} · ${c.name}` : c.name).join(' / ')
           : '尚未填寫卡司（點開可編輯）';
 
         const posterHtml = show.poster_url
           ? `<img src="${escapeHtml(show.poster_url)}" alt="${escapeHtml(show.title)}" loading="lazy" />`
           : `<div class="poster-fallback" style="--poster-c1:${escapeHtml(show.theme_color || '#2C2621')}">
-               <span class="poster-fallback-cat">${escapeHtml(show.category)}</span>
+               <span class="poster-fallback-cat">${escapeHtml(categoryLabel(show.category))}</span>
                <div class="poster-fallback-title">${escapeHtml(show.title)}</div>
                <span class="poster-fallback-sub">點開上傳海報</span>
              </div>`;
 
-        const ticketingHtml = show.ticketing
+        const ticketingHtml = show.platform
           ? (show.ticket_url
-              ? `<a class="ticketing-tag" href="${escapeHtml(show.ticket_url)}" target="_blank" onclick="event.stopPropagation()">🎫 ${escapeHtml(show.ticketing)} ↗</a>`
-              : `<span class="ticketing-tag">🎫 ${escapeHtml(show.ticketing)}</span>`)
-          : `<span style="font-size:11.5px; color:var(--ink-muted);">${escapeHtml(show.category)}</span>`;
+              ? `<a class="ticketing-tag" href="${escapeHtml(show.ticket_url)}" target="_blank" onclick="event.stopPropagation()">🎫 ${escapeHtml(show.platform)} ↗</a>`
+              : `<span class="ticketing-tag">🎫 ${escapeHtml(show.platform)}</span>`)
+          : `<span style="font-size:11.5px; color:var(--ink-muted);">${escapeHtml(categoryLabel(show.category))}</span>`;
 
         return `
           <article class="ticket-card" onclick="openShowDetail('${show.id}')">
@@ -1783,6 +1601,7 @@
               </div>
               <div class="ticket-details">
                 <div class="ticket-date">${escapeHtml(formatDisplayDate(show.show_date, show.show_time))}</div>
+                ${show.subtitle ? `<div class="ticket-subtitle">${escapeHtml(show.subtitle)}</div>` : ''}
                 <div class="ticket-cast-line">${escapeHtml(castSummary)}</div>
                 <div class="ticket-venue">${escapeHtml(show.venue || '未填寫場館')}</div>
                 <div class="ticket-seat">${escapeHtml(show.seat || '未填寫座位')}</div>
@@ -1896,9 +1715,9 @@
     function buildArtistMap() {
       const map = new Map();
       allShows.forEach(show => {
-        const list = Array.isArray(show.cast_list) ? show.cast_list : [];
+        const list = Array.isArray(show.cast_members) ? show.cast_members : [];
         list.forEach(c => {
-          const actor = (c.actor || '').trim();
+          const actor = (c.name || '').trim();
           if (!actor) return;
           if (!map.has(actor)) map.set(actor, []);
           map.get(actor).push({
@@ -1923,8 +1742,8 @@
     function renderCastLibrary() {
       const q = (document.getElementById('castSearch').value || '').trim().toLowerCase();
       const map = buildArtistMap();
-      let entries = Array.from(map.entries()).map(([actor, records]) => ({
-        actor,
+      let entries = Array.from(map.entries()).map(([name, records]) => ({
+        name,
         records: records.sort((a, b) => b.date.localeCompare(a.date))
       }));
 
@@ -1932,7 +1751,7 @@
 
       if (q) {
         entries = entries.filter(e =>
-          e.actor.toLowerCase().includes(q) ||
+          e.name.toLowerCase().includes(q) ||
           e.records.some(r => r.title.toLowerCase().includes(q) || r.role.toLowerCase().includes(q))
         );
       }
@@ -1946,14 +1765,14 @@
       container.innerHTML = entries.map(e => {
         const chips = e.records.map(r => {
           const tag = r.isUpcoming ? '🔜 ' : '';
-          const rolePart = r.role && r.role !== e.actor ? `（${r.role}）` : '';
+          const rolePart = r.role && r.role !== e.name ? `（${r.role}）` : '';
           return `<span class="cast-role-item">${tag}${escapeHtml(r.date.slice(0, 7))} 《${escapeHtml(r.title)}》${escapeHtml(rolePart)}</span>`;
         }).join('');
 
         return `
-          <div class="cast-card" onclick="openArtistHistory('${escapeHtml(e.actor)}')">
+          <div class="cast-card" onclick="openArtistHistory('${escapeHtml(e.name)}')">
             <div class="cast-card-top">
-              <div class="cast-name">${escapeHtml(e.actor)}</div>
+              <div class="cast-name">${escapeHtml(e.name)}</div>
               <div class="cast-count-badge">共 ${e.records.length} 場</div>
             </div>
             <div class="cast-role-chips">${chips}</div>
@@ -1970,7 +1789,7 @@
         const statusBadge = r.isUpcoming
           ? `<span style="background:var(--accent-gold-bg); color:#8A5E1B; padding:2px 6px; border-radius:5px; font-size:11px; font-weight:700;">即將上演</span>`
           : `<span style="background:var(--bg-soft); color:var(--ink-secondary); padding:2px 6px; border-radius:5px; font-size:11px;">已觀賞</span>`;
-        const roleLine = r.role && r.role !== actorName ? `飾演 / 身分：<strong>${escapeHtml(r.role)}</strong>` : `演出類型：${escapeHtml(r.category)}`;
+        const roleLine = r.role && r.role !== actorName ? `飾演 / 身分：<strong>${escapeHtml(r.role)}</strong>` : `演出類型：${escapeHtml(categoryLabel(r.category))}`;
         return `
           <div style="background:var(--bg-card); border:1px solid var(--border-paper); border-radius:12px; padding:11px 13px; margin-bottom:8px; cursor:pointer;" onclick="closeModal('artistModal'); openShowDetail('${r.showId}')">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
@@ -2014,7 +1833,7 @@
       });
 
       // 劇種分布
-      const catMap = { '音樂劇': 0, '舞台劇': 0, '演唱會': 0, '音樂會': 0 };
+      const catMap = { Musical: 0, Play: 0, Concert: 0 };
       allShows.forEach(s => {
         catMap[s.category] = (catMap[s.category] || 0) + 1;
       });
@@ -2034,7 +1853,7 @@
 
       const catRows = Object.entries(catMap).map(([cat, cnt]) => `
         <div class="stat-row">
-          <span>${escapeHtml(cat)}</span>
+          <span>${escapeHtml(categoryLabel(cat))}</span>
           <strong>${cnt} 場</strong>
         </div>
       `).join('');
@@ -2074,12 +1893,12 @@
     }
 
     function exportCSV() {
-      const headers = ['日期', '時間', '種類', '劇名', '場館', '座位', '幣別', '票價', '售票系統', '購票網址', '卡司陣容', '心得'];
+      const headers = ['日期', '時間', '種類', '狀態', '劇名', '副標題', '場館', '座位', '幣別', '票價', '售票平台', '購票網址', '卡司陣容', '備註'];
       const rows = allShows.map(s => {
-        const castStr = (s.cast_list || []).map(c => `${c.role}:${c.actor}`).join(' | ');
+        const castStr = (s.cast_members || []).map(c => `${c.role}:${c.name}`).join(' | ');
         return [
-          s.show_date, s.show_time, s.category, s.title, s.venue, s.seat,
-          s.currency, s.price, s.ticketing, s.ticket_url, castStr, s.memo
+          s.show_date, s.show_time, categoryLabel(s.category), s.status, s.title, s.subtitle, s.venue, s.seat,
+          s.currency, s.price, s.platform, s.ticket_url, castStr, s.notes
         ].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',');
       });
       const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
@@ -2099,11 +1918,11 @@
       const show = allShows.find(s => s.id === showId);
       if (!show) return;
 
-      const castList = Array.isArray(show.cast_list) ? show.cast_list : [];
+      const castList = Array.isArray(show.cast_members) ? show.cast_members : [];
       const castHtml = castList.length > 0
         ? castList.map(c => {
-            const label = c.role && c.role !== c.actor ? `${c.role} · ${c.actor}` : c.actor;
-            return `<span class="actor-pill" onclick="closeModal('detailModal'); openArtistHistory('${escapeHtml(c.actor)}')">${escapeHtml(label)} ›</span>`;
+            const label = c.role && c.role !== c.name ? `${c.role} · ${c.name}` : c.name;
+            return `<span class="actor-pill" onclick="closeModal('detailModal'); openArtistHistory('${escapeHtml(c.name)}')">${escapeHtml(label)} ›</span>`;
           }).join('')
         : `<span style="color:var(--ink-muted);">尚未填寫</span>`;
 
@@ -2111,10 +1930,10 @@
         ? `<img class="detail-poster-hero" src="${escapeHtml(show.poster_url)}" alt="${escapeHtml(show.title)}" />`
         : '';
 
-      const ticketLinkHtml = show.ticketing
+      const ticketLinkHtml = show.platform
         ? (show.ticket_url
-            ? `<a href="${escapeHtml(show.ticket_url)}" target="_blank" style="color:#8A5E1B; font-weight:700;">${escapeHtml(show.ticketing)} ↗</a>`
-            : escapeHtml(show.ticketing))
+            ? `<a href="${escapeHtml(show.ticket_url)}" target="_blank" style="color:#8A5E1B; font-weight:700;">${escapeHtml(show.platform)} ↗</a>`
+            : escapeHtml(show.platform))
         : '—';
 
       const actionBtns = currentUser
@@ -2132,13 +1951,15 @@
         ${posterHero}
         <div class="detail-table">
           <div class="detail-row"><div class="detail-key">日期時間</div><div class="detail-val">${escapeHtml(formatDisplayDate(show.show_date, show.show_time))}</div></div>
-          <div class="detail-row"><div class="detail-key">演出種類</div><div class="detail-val">${escapeHtml(show.category)}</div></div>
+          ${show.subtitle ? `<div class="detail-row"><div class="detail-key">副標題</div><div class="detail-val">${escapeHtml(show.subtitle)}</div></div>` : ''}
+          <div class="detail-row"><div class="detail-key">演出種類</div><div class="detail-val">${escapeHtml(categoryLabel(show.category))}</div></div>
+          <div class="detail-row"><div class="detail-key">狀態</div><div class="detail-val">${getDaysDiffFromToday(show.show_date) >= 0 ? '即將上演 (upcoming)' : '已觀賞 (watched)'}</div></div>
           <div class="detail-row"><div class="detail-key">演出場館</div><div class="detail-val">${escapeHtml(show.venue || '—')}</div></div>
           <div class="detail-row"><div class="detail-key">座位資訊</div><div class="detail-val">${escapeHtml(show.seat || '—')}</div></div>
           <div class="detail-row"><div class="detail-key">票價金額</div><div class="detail-val">${escapeHtml(formatPrice(show.currency, show.price))}</div></div>
-          <div class="detail-row"><div class="detail-key">售票系統</div><div class="detail-val">${ticketLinkHtml}</div></div>
+          <div class="detail-row"><div class="detail-key">售票平台</div><div class="detail-val">${ticketLinkHtml}</div></div>
           <div class="detail-row"><div class="detail-key">演出陣容</div><div class="detail-val">${castHtml}</div></div>
-          <div class="detail-row"><div class="detail-key">觀劇心得</div><div class="detail-val" style="white-space:pre-line;">${escapeHtml(show.memo || '—')}</div></div>
+          <div class="detail-row"><div class="detail-key">備註 / 心得</div><div class="detail-val" style="white-space:pre-line;">${escapeHtml(show.notes || '—')}</div></div>
         </div>
         ${actionBtns}
       `;
@@ -2179,18 +2000,23 @@
       document.getElementById('formModalTitle').textContent = '編輯演出紀錄';
       document.getElementById('editShowId').value = show.id;
       document.getElementById('existingPosterUrl').value = show.poster_url || '';
-      document.getElementById('categoryInput').value = show.category || '音樂劇';
+      document.getElementById('categoryInput').value = show.category || 'Musical';
       document.getElementById('dateInput').value = show.show_date || '';
       document.getElementById('titleInput').value = show.title || '';
+      document.getElementById('subtitleInput').value = show.subtitle || '';
       document.getElementById('timeInput').value = show.show_time || '';
       document.getElementById('currencyInput').value = show.currency || 'TWD';
       document.getElementById('priceInput').value = show.price || '';
       document.getElementById('venueInput').value = show.venue || '';
       document.getElementById('seatInput').value = show.seat || '';
-      document.getElementById('ticketingInput').value = show.ticketing || '';
+      const platformSelect = document.getElementById('platformInput');
+      if (show.platform && ![...platformSelect.options].some(o => o.value === show.platform)) {
+        platformSelect.add(new Option(show.platform, show.platform));
+      }
+      platformSelect.value = show.platform || '';
       document.getElementById('ticketUrlInput').value = show.ticket_url || '';
       document.getElementById('themeColorInput').value = show.theme_color || '#2C2621';
-      document.getElementById('memoInput').value = show.memo || '';
+      document.getElementById('notesInput').value = show.notes || '';
       document.getElementById('posterFileInput').value = '';
       pendingPosterBlob = null;
 
@@ -2202,23 +2028,22 @@
 
       const container = document.getElementById('castRowsContainer');
       container.innerHTML = '';
-      const list = Array.isArray(show.cast_list) && show.cast_list.length > 0 ? show.cast_list : [{ role: '', actor: '' }];
-      list.forEach(c => addCastRow(c.role || '', c.actor || ''));
+      const list = Array.isArray(show.cast_members) && show.cast_members.length > 0 ? show.cast_members : [{ role: '', name: '' }];
+      list.forEach(c => addCastRow(c.role || '', c.name || ''));
 
       document.getElementById('formModal').classList.remove('hidden');
     }
 
     function getCastPlaceholders() {
       const cat = document.getElementById('categoryInput').value;
-      if (cat === '演唱會') return { role: '身分（如：主唱 / 嘉賓）', actor: '歌手 / 團體名稱' };
-      if (cat === '音樂會') return { role: '編制（如：指揮 / 鋼琴）', actor: '樂團 / 演奏家名稱' };
-      return { role: '角色名稱（如：Oliver）', actor: '演員姓名（如：신성민）' };
+      if (cat === 'Concert') return { role: '身分 / 編制（如：主唱 / 指揮 / 鋼琴）', name: '歌手 / 樂團 / 演奏家名稱' };
+      return { role: '角色名稱（如：Oliver）', name: '演員姓名（如：신성민）' };
     }
 
     function updateCastPlaceholders() {
       const ph = getCastPlaceholders();
       document.querySelectorAll('.cast-role-input').forEach(el => el.placeholder = ph.role);
-      document.querySelectorAll('.cast-actor-input').forEach(el => el.placeholder = ph.actor);
+      document.querySelectorAll('.cast-actor-input').forEach(el => el.placeholder = ph.name);
     }
 
     function addCastRow(roleVal = '', actorVal = '') {
@@ -2228,7 +2053,7 @@
       row.innerHTML = `
         <div class="cast-input-grid">
           <input type="text" class="form-input cast-role-input" style="padding:8px 10px; font-size:13px;" placeholder="${ph.role}" value="${escapeHtml(roleVal)}" />
-          <input type="text" list="knownArtistsDatalist" class="form-input cast-actor-input" style="padding:8px 10px; font-size:13px;" placeholder="${ph.actor}" value="${escapeHtml(actorVal)}" oninput="checkActorMemory(this)" />
+          <input type="text" list="knownArtistsDatalist" class="form-input cast-actor-input" style="padding:8px 10px; font-size:13px;" placeholder="${ph.name}" value="${escapeHtml(actorVal)}" oninput="checkActorMemory(this)" />
           <button type="button" class="icon-btn" style="width:30px; height:30px; font-size:13px;" onclick="this.closest('.cast-input-block').remove()">✕</button>
         </div>
         <div class="memory-slot"></div>
@@ -2253,9 +2078,9 @@
 
       allShows.forEach(show => {
         if (show.id === editingId) return;
-        const list = Array.isArray(show.cast_list) ? show.cast_list : [];
+        const list = Array.isArray(show.cast_members) ? show.cast_members : [];
         list.forEach(c => {
-          if ((c.actor || '').trim().toLowerCase() === name.toLowerCase()) {
+          if ((c.name || '').trim().toLowerCase() === name.toLowerCase()) {
             matches.push({
               date: show.show_date,
               title: show.title,
@@ -2269,7 +2094,7 @@
       if (matches.length > 0) {
         matches.sort((a, b) => b.date.localeCompare(a.date));
         const lines = matches.map(m => {
-          const roleText = m.role && m.role.toLowerCase() !== name.toLowerCase() ? ` 飾 <strong>${escapeHtml(m.role)}</strong>` : `（${escapeHtml(m.category)}）`;
+          const roleText = m.role && m.role.toLowerCase() !== name.toLowerCase() ? ` 飾 <strong>${escapeHtml(m.role)}</strong>` : `（${escapeHtml(categoryLabel(m.category))}）`;
           return `• ${escapeHtml(m.date)}《${escapeHtml(m.title)}》${roleText}`;
         }).join('<br/>');
         slot.innerHTML = `
@@ -2360,26 +2185,30 @@
           const role = block.querySelector('.cast-role-input').value.trim();
           const actor = block.querySelector('.cast-actor-input').value.trim();
           if (actor || role) {
-            castList.push({ role, actor: actor || role });
+            castList.push({ role, name: actor || role });
           }
         });
 
+        const showDate = document.getElementById('dateInput').value;
+        const todayIso = (() => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; })();
         const payload = {
           user_id: currentUser.id,
           title: document.getElementById('titleInput').value.trim(),
+          subtitle: document.getElementById('subtitleInput').value.trim() || null,
           category: document.getElementById('categoryInput').value,
-          show_date: document.getElementById('dateInput').value,
+          status: showDate >= todayIso ? 'upcoming' : 'watched',
+          show_date: showDate,
           show_time: document.getElementById('timeInput').value,
           venue: document.getElementById('venueInput').value.trim(),
           seat: document.getElementById('seatInput').value.trim(),
           currency: document.getElementById('currencyInput').value,
           price: Number(document.getElementById('priceInput').value) || 0,
-          ticketing: document.getElementById('ticketingInput').value,
-          ticket_url: document.getElementById('ticketUrlInput').value.trim(),
+          platform: document.getElementById('platformInput').value || null,
+          ticket_url: document.getElementById('ticketUrlInput').value.trim() || null,
           theme_color: document.getElementById('themeColorInput').value,
-          poster_url: posterUrl,
-          memo: document.getElementById('memoInput').value.trim(),
-          cast_list: castList
+          poster_url: posterUrl || null,
+          notes: document.getElementById('notesInput').value.trim() || null,
+          cast_members: castList
         };
 
         const editId = document.getElementById('editShowId').value;
@@ -2394,7 +2223,7 @@
         }
 
         closeModal('formModal');
-        await loadShows(false);
+        await loadShows();
       } catch (err) {
         console.error(err);
         showToast('儲存失敗：' + (err.message || '請確認已驗證信箱'));
@@ -2412,7 +2241,7 @@
       } else {
         closeModal('detailModal');
         showToast('已刪除演出紀錄');
-        await loadShows(false);
+        await loadShows();
       }
     }
 
@@ -2427,7 +2256,6 @@
             <div style="font-size:12px; color:var(--ink-muted);">目前登入帳號</div>
             <div style="font-size:15px; font-weight:700; margin-top:4px;">${escapeHtml(currentUser.email)}</div>
           </div>
-          <button class="btn-outline" style="width:100%; margin-bottom:10px;" onclick="manualSeedMissing()">📥 補匯入初始 9 場預設紀錄（不重複寫入）</button>
           <button class="btn-danger" style="width:100%;" onclick="logoutUser()">登出帳號</button>
         `;
       } else {
@@ -2450,7 +2278,7 @@
             </button>
           </form>
           <p style="font-size:12px; color:var(--ink-muted); margin-top:10px; line-height:1.5;">
-            第一次使用請先切到「首次註冊」設定密碼，並到 Gmail 點擊 Supabase 寄來的驗證連結，完成後回來登入即可自動匯入 9 場觀劇資料。
+            第一次使用請先切到「首次註冊」設定密碼，並到 Gmail 點擊 Supabase 寄來的驗證連結，完成後回來登入即可編輯你的觀演紀錄。
           </p>
         `;
       }
@@ -2479,28 +2307,6 @@
           closeModal('authModal');
           showToast('✓ 登入成功！');
         }
-      }
-    }
-
-    async function manualSeedMissing() {
-      if (!currentUser) return;
-      const existingKeys = new Set(allShows.map(s => `${s.show_date}_${s.title}`));
-      const toInsert = INITIAL_SHOWS
-        .filter(item => !existingKeys.has(`${item.show_date}_${item.title}`))
-        .map(item => ({ ...item, user_id: currentUser.id }));
-
-      if (toInsert.length === 0) {
-        showToast('這 9 場紀錄都已經在資料庫裡囉！');
-        return;
-      }
-
-      const { error } = await sb.from('shows').insert(toInsert);
-      if (error) {
-        showToast('匯入失敗：' + error.message);
-      } else {
-        closeModal('authModal');
-        showToast(`✨ 已補匯入 ${toInsert.length} 場紀錄！`);
-        await loadShows(false);
       }
     }
 
